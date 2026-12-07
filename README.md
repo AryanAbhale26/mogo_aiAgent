@@ -1,6 +1,6 @@
 # Enterprise Agentic RAG Platform (NovaRetail Demo)
 
-A commercial-grade B2B SaaS website and Agentic RAG platform that companies can adopt to launch their own **personalized enterprise RAG system**—complete with **input/output guardrails**, **LLM judges**, **automated evaluations (evals)**, **tenant-isolated knowledge-base ingestion**, and **PostgreSQL audit logging**.
+A commercial-grade B2B SaaS website and Agentic RAG platform that companies can adopt to launch their own **personalized enterprise RAG system**—complete with **input/output guardrails**, **LLM judges**, **automated evaluations (evals)**, **tenant-isolated knowledge-base ingestion**, and **MongoDB audit logging**.
 
 The platform prioritizes internal knowledge-base evidence, grades retrieval quality, retries with bounded query rewriting, falls back to Tavily web search only when internal evidence is insufficient, and produces grounded answers with source citations (demonstrated with **NovaRetail Technologies Pvt. Ltd.** as the flagship enterprise tenant).
 
@@ -17,7 +17,7 @@ The platform prioritizes internal knowledge-base evidence, grades retrieval qual
 - **LLM**: Google Gemini ONLY (`GEMINI_API_KEY`, `GEMINI_MODEL`)
 - **Vector Store**: Pinecone
 - **Web Fallback**: Tavily
-- **Audit Database**: PostgreSQL (SQLite allowed for local development if documented)
+- **Database**: MongoDB Atlas (users and roles, chat history, documents and versions, ingestion jobs, audit logs)
 - **Frontend**: Web UI integrated with the FastAPI backend
 
 ### DevOps & Platform (Phase 2 — After Application Works)
@@ -35,7 +35,7 @@ The platform prioritizes internal knowledge-base evidence, grades retrieval qual
 5. Evidence grading and bounded query rewriting
 6. Tavily fallback when internal knowledge is insufficient
 7. Grounded answers and citations
-8. PostgreSQL audit logging
+8. MongoDB audit logging
 9. Authorized document ingestion
 10. Frontend
 11. Backend/frontend integration
