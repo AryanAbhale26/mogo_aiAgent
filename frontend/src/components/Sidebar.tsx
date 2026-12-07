@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { useNavigate } from 'react-router'
+import { Link, useNavigate } from 'react-router'
 import { useAuth } from '../auth/useAuth'
 import type { ConversationSummary } from '../types/chat'
 import { Logo } from './Logo'
@@ -127,6 +127,11 @@ export function Sidebar({ conversations, activeId, onSelect, onNew, onDelete, bu
         )}
       </div>
 
+      {user?.role === 'ADMIN' && (
+        <Link to="/admin" className="mx-4 mb-3 block rounded-full border border-rule px-4 py-2 text-center text-sm text-ink/80 hover:bg-white/5 hover:text-ink">
+          Admin panel →
+        </Link>
+      )}
       {user && (
         <div className="flex items-center justify-between gap-3 border-t border-rule px-5 py-4">
           <div className="min-w-0">

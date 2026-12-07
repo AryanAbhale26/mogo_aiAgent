@@ -14,6 +14,7 @@ from app.core.config import Settings, get_settings
 from app.core.security import decode_access_token
 from app.services import user_service
 from app.services.chat_service import ChatService
+from app.vectorstore.pinecone_client import KnowledgeBase
 
 bearer = HTTPBearer(auto_error=False)
 
@@ -42,6 +43,18 @@ def get_chat_service(request: Request) -> ChatService:
     return service
 
 
+def get_knowledge_base(request: Request) -> KnowledgeBase:
+    kb = getattr(request.app.state, "knowledge_base", None)
+    if kb is None:
+        reason = getattr(request.app.state, "startup_errors", {}).get("knowledge_base", "not configured")
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail=f"The document knowledge base is not ready ({reason}).",
+        )
+    return kb
+
+
+KB = Annotated[KnowledgeBase, Depends(get_knowledge_base)]
 DB = Annotated[Database, Depends(get_db)]
 AppSettings = Annotated[Settings, Depends(get_app_settings)]
 

@@ -10,7 +10,8 @@ from tests.fakes import FakeLLM
 def test_health_and_ready(client):
     assert client.get("/health").json() == {"status": "ok"}
     ready = client.get("/ready")
-    assert ready.status_code == 200 and ready.json()["checks"] == {"database": "ok", "agent": "ok"}
+    assert ready.status_code == 200
+    assert ready.json()["checks"] == {"database": "ok", "agent": "ok", "knowledge_base": "ok"}
 
 
 def test_chat_needs_sign_in(client):
@@ -106,14 +107,14 @@ def test_chat_rate_limit_is_per_user(client, db, monkeypatch):
     assert client.post("/api/chat", headers=b, json={"question": "hi"}).status_code == 200
 
 
-def test_not_ready_when_agent_failed(monkeypatch, db, settings):
+def test_not_ready_when_agent_failed(monkeypatch, db, settings, knowledge_base):
     import app.main as main
 
-    def broken(_settings):
+    def broken(_settings, _kb, _db):
         raise RuntimeError("GEMINI_API_KEY is not set.")
 
     monkeypatch.setattr(main, "create_chat_service", broken)
-    with TestClient(create_app(settings=settings, db=db)) as client:
+    with TestClient(create_app(settings=settings, db=db, knowledge_base=knowledge_base)) as client:
         ready = client.get("/ready")
     assert ready.status_code == 503
     assert ready.json()["checks"]["agent"] == "down" and "GEMINI_API_KEY" in ready.json()["errors"]["agent"]

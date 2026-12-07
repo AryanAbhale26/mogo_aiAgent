@@ -79,13 +79,13 @@ export function refreshSession(): Promise<TokenResponse | null> {
   return refreshing
 }
 
-interface AuthedOptions {
+export interface AuthedOptions {
   timeoutMs?: number
   signal?: AbortSignal
 }
 
-/** A request that needs the user to be signed in. */
-async function authed<T>(path: string, init: RequestInit = {}, opts: AuthedOptions = {}): Promise<T> {
+/** A request that needs the user to be signed in. Returns the raw response (already checked). */
+export async function authedResponse(path: string, init: RequestInit = {}, opts: AuthedOptions = {}): Promise<Response> {
   const attempt = () => {
     const headers = new Headers(init.headers)
     if (accessToken) headers.set('Authorization', `Bearer ${accessToken}`)
@@ -103,11 +103,17 @@ async function authed<T>(path: string, init: RequestInit = {}, opts: AuthedOptio
     }
   }
   if (!res.ok) throw new ApiError(await readError(res), res.status)
+  return res
+}
+
+/** Same as authedResponse, but reads the JSON body (nothing for 204). */
+export async function authed<T>(path: string, init: RequestInit = {}, opts: AuthedOptions = {}): Promise<T> {
+  const res = await authedResponse(path, init, opts)
   if (res.status === 204) return undefined as T
   return (await res.json()) as T
 }
 
-const JSON_HEADERS = { 'Content-Type': 'application/json' }
+export const JSON_HEADERS = { 'Content-Type': 'application/json' }
 
 export async function login(email: string, password: string): Promise<TokenResponse> {
   const res = await send(

@@ -71,3 +71,59 @@ class FakeWeb:
     def search(self, query):
         self.queries.append(query)
         return list(self.results)
+
+
+class FakeEmbedder:
+    """Turns text into a tiny vector from word counts, so similar text gets similar vectors."""
+
+    VOCAB = ("vpn", "password", "leave", "printer", "email", "reset", "policy", "network")
+
+    def __init__(self, fail_with: Exception | None = None):
+        self.fail_with = fail_with
+        self.calls = 0
+
+    def _vector(self, text: str) -> list[float]:
+        words = text.lower()
+        return [float(words.count(w)) + 0.01 for w in self.VOCAB]
+
+    def embed_documents(self, texts):
+        self.calls += 1
+        if self.fail_with is not None:
+            raise self.fail_with
+        return [self._vector(t) for t in texts]
+
+    def embed_query(self, text):
+        return self._vector(text)
+
+
+class FakeIndex:
+    """In-memory stand-in for a Pinecone index (upsert, query, list by prefix, delete)."""
+
+    def __init__(self):
+        self.vectors: dict[str, dict[str, dict]] = defaultdict(dict)
+
+    def upsert(self, vectors, namespace):
+        for v in vectors:
+            self.vectors[namespace][v["id"]] = v
+
+    def query(self, *, vector, top_k, namespace, include_metadata, filter):
+        scope = filter["access_scope"]["$eq"]
+        scored = [
+            {"id": vid, "score": sum(a * b for a, b in zip(vector, v["values"], strict=True)),
+             "metadata": v["metadata"]}
+            for vid, v in self.vectors[namespace].items() if v["metadata"].get("access_scope") == scope
+        ]
+        scored.sort(key=lambda m: m["score"], reverse=True)
+        return {"matches": scored[:top_k]}
+
+    def list(self, *, prefix, namespace):
+        ids = [i for i in self.vectors[namespace] if i.startswith(prefix)]
+        for start in range(0, len(ids), 2):  # small pages, like Pinecone's paging
+            yield ids[start : start + 2]
+
+    def delete(self, *, ids, namespace):
+        for i in ids:
+            self.vectors[namespace].pop(i, None)
+
+    def ids(self, namespace="documents"):
+        return sorted(self.vectors[namespace])

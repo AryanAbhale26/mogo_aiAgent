@@ -7,24 +7,33 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from pymongo.database import Database
 
-from app.api.routes import admin, auth, chat, health
+from app.api.routes import admin, auth, chat, documents, health
 from app.core.config import Settings, get_settings
 from app.database.indexes import ensure_indexes
+from app.ingestion.pipeline import recover_interrupted_jobs
 from app.services.chat_service import ChatService
+from app.vectorstore.pinecone_client import KnowledgeBase
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
 logger = logging.getLogger("app")
 
 
-def create_chat_service(settings: Settings) -> ChatService:
-    # Imported here so tests (which inject fakes) never load the heavy SDKs or the embedding model.
+def create_knowledge_base(settings: Settings) -> KnowledgeBase:
+    # Imported here so tests (which inject fakes) never load the Gemini or Pinecone SDKs.
+    from app.integrations.gemini_embeddings import GeminiEmbedder
+    from app.vectorstore.pinecone_index import open_index
+
+    return KnowledgeBase(GeminiEmbedder(settings), open_index(settings), settings.pinecone_namespace)
+
+
+def create_chat_service(settings: Settings, kb: KnowledgeBase, db: Database) -> ChatService:
     from app.integrations.gemini import GeminiClient
     from app.integrations.tavily import TavilyClient
     from app.vectorstore.pinecone_client import PineconeRetriever
 
     return ChatService(
         GeminiClient(settings),
-        PineconeRetriever(settings),
+        PineconeRetriever(kb, db, settings.retrieval_top_k),
         TavilyClient(settings),
         max_question_chars=settings.max_question_chars,
         max_rewrites=settings.max_rewrites,
@@ -39,6 +48,7 @@ def create_app(
     chat_service: ChatService | None = None,
     settings: Settings | None = None,
     db: Database | None = None,
+    knowledge_base: KnowledgeBase | None = None,
 ) -> FastAPI:
     settings = settings or get_settings()
 
@@ -60,15 +70,31 @@ def create_app(
                 logger.error("MongoDB failed to connect: %s", app.state.startup_errors["database"])
         if app.state.db is not None:
             ensure_indexes(app.state.db)
+            recovered = recover_interrupted_jobs(app.state.db)
+            if recovered:
+                logger.warning("Marked %s interrupted ingestion job(s) as FAILED (retry them in the admin panel)",
+                               recovered)
+
+        app.state.knowledge_base = knowledge_base
+        if knowledge_base is None:
+            try:
+                app.state.knowledge_base = create_knowledge_base(settings)
+                logger.info("Knowledge base ready (index=%s, embeddings=%s)", settings.pinecone_index_name,
+                            settings.gemini_embedding_model)
+            except Exception as exc:
+                app.state.startup_errors["knowledge_base"] = _short(exc)
+                logger.error("Knowledge base failed to start: %s", app.state.startup_errors["knowledge_base"])
 
         app.state.chat_service = chat_service
-        if chat_service is None:
+        if chat_service is None and app.state.knowledge_base is not None and app.state.db is not None:
             try:
-                app.state.chat_service = create_chat_service(settings)
+                app.state.chat_service = create_chat_service(settings, app.state.knowledge_base, app.state.db)
                 logger.info("Agent ready (model=%s, index=%s)", settings.gemini_model, settings.pinecone_index_name)
             except Exception as exc:
                 app.state.startup_errors["agent"] = _short(exc)
                 logger.error("Agent failed to start: %s", app.state.startup_errors["agent"])
+        elif app.state.chat_service is None:
+            app.state.startup_errors["agent"] = "Needs the database and the knowledge base (see their errors)."
 
         yield
         if client is not None:
@@ -86,6 +112,7 @@ def create_app(
     app.include_router(auth.router)
     app.include_router(chat.router)
     app.include_router(admin.router)
+    app.include_router(documents.router)
     return app
 
 

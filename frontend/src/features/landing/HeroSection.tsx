@@ -28,7 +28,7 @@ export function HeroSection() {
       {/* There is no public sign-up (admins create accounts), so Get Started opens the
           portal, which asks signed-out visitors to sign in first. */}
       <div className="cta-wrap anim-pulse" style={delay('0.4s')}>
-        <Link to={user ? '/portal' : '/login'} state={{ from: '/portal' }} className="cta">
+        <Link to={!user ? '/login' : user.role === 'ADMIN' ? '/admin' : '/portal'} className="cta">
           Get Started
         </Link>
       </div>

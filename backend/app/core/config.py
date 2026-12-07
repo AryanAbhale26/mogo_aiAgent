@@ -33,12 +33,27 @@ class Settings(BaseSettings):
     pinecone_api_key: SecretStr | None = Field(
         default=None, validation_alias=AliasChoices("PINECONE_API_KEY", "picone_api")
     )
-    pinecone_index_name: str = "industry-agentic-rag-kb"
-    pinecone_namespace: str = "langgraph-agentic-rag"
+    # One serverless index holds every uploaded document. Create it once with
+    # `python -m app.scripts.create_index`; its dimension must match EMBEDDING_DIMENSIONS.
+    pinecone_index_name: str = "mogo-knowledge"
+    pinecone_namespace: str = "documents"
+    pinecone_cloud: str = "aws"
+    pinecone_region: str = "us-east-1"
     retrieval_top_k: int = 4
 
-    # Same local embedding model the notebook used to build the existing 384-dimension index.
-    embedding_model: str = "sentence-transformers/all-MiniLM-L6-v2"
+    # Gemini embeddings (verified: gemini-embedding-001 supports 768 output dimensions).
+    gemini_embedding_model: str = "gemini-embedding-001"
+    embedding_dimensions: int = 768
+    # Free tier allows 100 embedded texts per minute; stay a little under. Raise on a paid plan.
+    embedding_requests_per_minute: int = 90
+
+    # Document uploads. Original files are kept on local disk (storage/ is git-ignored).
+    storage_dir: Path = BACKEND_DIR / "storage" / "documents"
+    max_upload_mb: int = 20
+    max_files_per_upload: int = 10
+    chunk_size: int = 1000
+    chunk_overlap: int = 150
+    max_chunks_per_document: int = 3000
 
     tavily_api_key: SecretStr | None = Field(
         default=None, validation_alias=AliasChoices("TAVILY_API_KEY", "Tavily_api")

@@ -20,7 +20,14 @@ def ensure_indexes(db: Database) -> None:
     db.audit_logs.create_index([("actor_id", ASCENDING), ("timestamp", DESCENDING)], name="actor_recent")
     db.audit_logs.create_index([("action", ASCENDING), ("timestamp", DESCENDING)], name="action_recent")
 
-    # Ready for the document-ingestion step.
+    # Documents and ingestion.
     db.documents.create_index([("status", ASCENDING), ("created_at", DESCENDING)], name="status_recent")
+    db.documents.create_index([("created_at", DESCENDING)], name="recent")
     db.documents.create_index([("checksum", ASCENDING)], name="checksum")
-    db.ingestion_jobs.create_index([("document_id", ASCENDING), ("started_at", DESCENDING)], name="document_recent")
+    db.document_versions.create_index([("document_id", ASCENDING), ("version_number", DESCENDING)],
+                                      unique=True, name="document_version_unique")
+    db.document_chunks.create_index([("document_id", ASCENDING), ("version_number", ASCENDING),
+                                     ("chunk_index", ASCENDING)], name="document_version_chunk")
+    db.ingestion_jobs.create_index([("document_id", ASCENDING), ("created_at", DESCENDING)], name="document_jobs")
+    db.ingestion_jobs.create_index([("status", ASCENDING), ("created_at", DESCENDING)], name="status_recent")
+    db.ingestion_jobs.create_index([("created_at", DESCENDING)], name="recent")
