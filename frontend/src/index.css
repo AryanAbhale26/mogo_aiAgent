@@ -3,6 +3,7 @@
 /* Design tokens: route-map palette. Company knowledge = pine line, web = cobalt line. */
 @theme {
   --font-sans: 'Overpass', ui-sans-serif, system-ui, sans-serif;
+  --font-display: 'Unbounded', 'Overpass', ui-sans-serif, sans-serif;
 
   --color-paper: #eef1ec;
   --color-panel: #f7f9f6;

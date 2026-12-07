@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { Logo } from '../../components/Logo'
 import { Sidebar } from '../../components/Sidebar'
 import { newId, useConversations } from '../../hooks/useConversations'
 import { ApiError, askQuestion } from '../../services/api'
@@ -114,7 +115,7 @@ export function ChatPage() {
               <path d="M3 6h14M3 10h14M3 14h14" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
             </svg>
           </button>
-          <span className="font-extrabold">NovaRetail IT Help</span>
+          <Logo size={20} />
         </header>
 
         <main className="flex-1 overflow-y-auto">

@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import type { Conversation, Message } from '../types/chat'
 
 // Interim storage until conversations move to the backend (MongoDB, see instructions.md).
-const STORAGE_KEY = 'novaretail.conversations.v1'
+const STORAGE_KEY = 'mogo.conversations.v1'
 const MAX_CONVERSATIONS = 50
 
 function load(): Conversation[] {
