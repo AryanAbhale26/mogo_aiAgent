@@ -1,48 +1,74 @@
-import pytest
 from fastapi.testclient import TestClient
 
 from app.agents.models import LLMBusyError
 from app.api import dependencies
-from app.core.config import Settings
 from app.main import create_app
-from app.services.chat_service import ChatService
-from tests.fakes import FakeLLM, FakeRetriever, FakeWeb
-
-SETTINGS = Settings(_env_file=None)
+from tests.conftest import add_user, login, make_service
+from tests.fakes import FakeLLM
 
 
-@pytest.fixture(autouse=True)
-def fresh_rate_limiter(monkeypatch):
-    monkeypatch.setattr(dependencies, "_limiter", dependencies.RateLimiter(per_minute=100))
+def test_health_and_ready(client):
+    assert client.get("/health").json() == {"status": "ok"}
+    ready = client.get("/ready")
+    assert ready.status_code == 200 and ready.json()["checks"] == {"database": "ok", "agent": "ok"}
 
 
-def client_with(service):
-    return TestClient(create_app(chat_service=service, settings=SETTINGS))
+def test_chat_needs_sign_in(client):
+    assert client.post("/api/chat", json={"question": "VPN fails"}).status_code == 401
 
 
-def service(llm=None):
-    return ChatService(llm or FakeLLM(), FakeRetriever(), FakeWeb(), max_question_chars=2000, max_rewrites=1)
-
-
-def test_health_and_ready():
-    with client_with(service()) as client:
-        assert client.get("/health").json() == {"status": "ok"}
-        assert client.get("/ready").status_code == 200
-
-
-def test_chat_returns_answer_citations_and_trace():
-    with client_with(service()) as client:
-        resp = client.post("/api/chat", json={"question": "VPN fails"})
+def test_chat_answers_and_saves_the_conversation(client, db):
+    add_user(db)
+    headers = login(client, "emp@example.com")
+    resp = client.post("/api/chat", headers=headers, json={"question": "VPN fails"})
     assert resp.status_code == 200
     body = resp.json()
-    assert body["source_used"] == "private_kb"
-    assert body["citations"][0]["title"] == "it-policy.pdf"
-    assert body["trace"][0] == {"node": "input_guard", "outcome": "ok", "detail": ""}
+    assert body["source_used"] == "private_kb" and body["citations"][0]["title"] == "it-policy.pdf"
+
+    session = client.get(f"/api/chat/sessions/{body['session_id']}", headers=headers).json()
+    assert session["title"] == "VPN fails"
+    assert [m["role"] for m in session["messages"]] == ["user", "assistant"]
+    assert session["messages"][1]["citations"][0]["title"] == "it-policy.pdf"
+    assert session["messages"][1]["trace"][0]["node"] == "input_guard"
+
+    again = client.post(
+        "/api/chat", headers=headers, json={"question": "Still broken", "session_id": body["session_id"]}
+    )
+    assert again.json()["session_id"] == body["session_id"]
+    assert len(client.get(f"/api/chat/sessions/{body['session_id']}", headers=headers).json()["messages"]) == 4
 
 
-def test_empty_question_is_rejected():
-    with client_with(service()) as client:
-        assert client.post("/api/chat", json={"question": ""}).status_code == 422
+def test_users_only_see_their_own_conversations(client, db):
+    add_user(db, email="a@example.com")
+    add_user(db, email="b@example.com")
+    a, b = login(client, "a@example.com"), login(client, "b@example.com")
+    sid = client.post("/api/chat", headers=a, json={"question": "my secret laptop issue"}).json()["session_id"]
+
+    assert client.get(f"/api/chat/sessions/{sid}", headers=b).status_code == 404
+    assert client.delete(f"/api/chat/sessions/{sid}", headers=b).status_code == 404
+    assert client.post("/api/chat", headers=b, json={"question": "hi", "session_id": sid}).status_code == 404
+    assert client.get("/api/chat/sessions", headers=b).json()["total"] == 0
+    assert client.get("/api/chat/sessions", headers=a).json()["total"] == 1
+
+
+def test_delete_conversation(client, db):
+    add_user(db)
+    headers = login(client, "emp@example.com")
+    sid = client.post("/api/chat", headers=headers, json={"question": "VPN fails"}).json()["session_id"]
+    assert client.delete(f"/api/chat/sessions/{sid}", headers=headers).status_code == 204
+    assert client.get(f"/api/chat/sessions/{sid}", headers=headers).status_code == 404
+    assert db.chat_messages.count_documents({"session_id": sid}) == 0
+
+
+def test_bad_session_id_is_404(client, db):
+    add_user(db)
+    headers = login(client, "emp@example.com")
+    assert client.get("/api/chat/sessions/not-an-id", headers=headers).status_code == 404
+
+
+def test_empty_question_is_rejected(client, db):
+    add_user(db)
+    assert client.post("/api/chat", headers=login(client, "emp@example.com"), json={"question": ""}).status_code == 422
 
 
 class _Boom(FakeLLM):
@@ -54,35 +80,40 @@ class _Boom(FakeLLM):
         raise self.exc
 
 
-def test_gemini_rate_limit_becomes_503():
-    with client_with(service(_Boom(LLMBusyError("quota")))) as client:
-        resp = client.post("/api/chat", json={"question": "VPN fails"})
+def _chat_with(make_client, db, service):
+    add_user(db)
+    with make_client(service) as client:
+        return client.post("/api/chat", headers=login(client, "emp@example.com"), json={"question": "VPN fails"})
+
+
+def test_gemini_busy_becomes_503(make_client, db):
+    resp = _chat_with(make_client, db, make_service(_Boom(LLMBusyError("quota"))))
     assert resp.status_code == 503 and "busy" in resp.json()["detail"]
 
 
-def test_unexpected_error_is_hidden():
-    with client_with(service(_Boom(RuntimeError("secret internal detail")))) as client:
-        resp = client.post("/api/chat", json={"question": "VPN fails"})
-    assert resp.status_code == 502
-    assert "secret internal detail" not in resp.text
+def test_unexpected_error_is_hidden(make_client, db):
+    resp = _chat_with(make_client, db, make_service(_Boom(RuntimeError("secret internal detail"))))
+    assert resp.status_code == 502 and "secret internal detail" not in resp.text
 
 
-def test_rate_limit_per_client(monkeypatch):
-    monkeypatch.setattr(dependencies, "_limiter", dependencies.RateLimiter(per_minute=2))
-    with client_with(service(FakeLLM(route="direct"))) as client:
-        codes = [client.post("/api/chat", json={"question": "hi"}).status_code for _ in range(3)]
+def test_chat_rate_limit_is_per_user(client, db, monkeypatch):
+    monkeypatch.setattr(dependencies, "chat_limiter", dependencies.RateLimiter(2, "slow down"))
+    add_user(db, email="a@example.com")
+    add_user(db, email="b@example.com")
+    a, b = login(client, "a@example.com"), login(client, "b@example.com")
+    codes = [client.post("/api/chat", headers=a, json={"question": "hi"}).status_code for _ in range(3)]
     assert codes == [200, 200, 429]
+    assert client.post("/api/chat", headers=b, json={"question": "hi"}).status_code == 200
 
 
-def test_not_ready_when_startup_failed(monkeypatch):
+def test_not_ready_when_agent_failed(monkeypatch, db, settings):
     import app.main as main
 
     def broken(_settings):
         raise RuntimeError("GEMINI_API_KEY is not set.")
 
     monkeypatch.setattr(main, "create_chat_service", broken)
-    with TestClient(create_app(settings=SETTINGS)) as client:
+    with TestClient(create_app(settings=settings, db=db)) as client:
         ready = client.get("/ready")
-        chat = client.post("/api/chat", json={"question": "hi"})
-    assert ready.status_code == 503 and "GEMINI_API_KEY" in ready.json()["reason"]
-    assert chat.status_code == 503
+    assert ready.status_code == 503
+    assert ready.json()["checks"]["agent"] == "down" and "GEMINI_API_KEY" in ready.json()["errors"]["agent"]

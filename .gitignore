@@ -1,7 +1,10 @@
 # Environment variables and secrets
 .env
 .env.*
+*.env
 !.env.example
+# Local document storage
+storage/
 *.pem
 *.key
 *kubeconfig*

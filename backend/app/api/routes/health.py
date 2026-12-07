@@ -12,10 +12,15 @@ def health() -> dict:
 
 @router.get("/ready")
 def ready(request: Request) -> JSONResponse:
-    """Readiness: the agent and its clients were created successfully."""
-    if getattr(request.app.state, "chat_service", None) is not None:
-        return JSONResponse({"status": "ready"})
+    """Readiness: the database is connected and the agent and its clients were created."""
+    state = request.app.state
+    checks = {
+        "database": "ok" if getattr(state, "db", None) is not None else "down",
+        "agent": "ok" if getattr(state, "chat_service", None) is not None else "down",
+    }
+    if all(v == "ok" for v in checks.values()):
+        return JSONResponse({"status": "ready", "checks": checks})
     return JSONResponse(
-        {"status": "not_ready", "reason": getattr(request.app.state, "startup_error", "starting")},
+        {"status": "not_ready", "checks": checks, "errors": getattr(state, "startup_errors", {})},
         status_code=503,
     )
