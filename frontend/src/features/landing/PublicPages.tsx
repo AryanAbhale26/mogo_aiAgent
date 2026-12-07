@@ -29,7 +29,7 @@ function PublicPage({ title, lead, points }: { title: string; lead: string; poin
           ))}
         </dl>
         <div className="cta-wrap anim-pulse" style={delay('0.4s')}>
-          <Link to={user ? '/portal' : '/login'} state={{ from: '/portal' }} className="cta">
+          <Link to={!user ? '/login' : user.role === 'ADMIN' ? '/admin' : '/portal'} className="cta">
             {user ? 'Open Mogo' : 'Sign in'}
           </Link>
         </div>

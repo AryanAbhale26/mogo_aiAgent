@@ -30,7 +30,8 @@ function Logo() {
 
 function useAccountLink() {
   const { user } = useAuth()
-  return user ? { to: '/portal', label: 'Open Mogo' } : { to: '/login', label: 'Sign in' }
+  if (!user) return { to: '/login', label: 'Sign in' }
+  return { to: user.role === 'ADMIN' ? '/admin' : '/portal', label: 'Open Mogo' }
 }
 
 function DesktopNavigation() {

@@ -6,15 +6,17 @@ import { SiteLayout } from '../landing/SiteLayout'
 
 const delay = (d: string) => ({ '--d': d }) as React.CSSProperties
 
-function safeDestination(from: unknown): string {
+function safeDestination(from: unknown): string | null {
   // only send people to pages inside this app
-  return typeof from === 'string' && from.startsWith('/') && !from.startsWith('//') && from !== '/login'
-    ? from
-    : '/portal'
+  return typeof from === 'string' && from.startsWith('/') && !from.startsWith('//') && from !== '/login' ? from : null
+}
+
+function homeFor(role: string): string {
+  return role === 'ADMIN' ? '/admin' : '/portal'
 }
 
 export function LoginPage() {
-  const { status, signIn } = useAuth()
+  const { status, user, signIn } = useAuth()
   const navigate = useNavigate()
   const location = useLocation()
   const destination = safeDestination((location.state as { from?: unknown } | null)?.from)
@@ -24,15 +26,15 @@ export function LoginPage() {
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
 
-  if (status === 'signed-in') return <Navigate to={destination} replace />
+  if (status === 'signed-in' && user) return <Navigate to={destination ?? homeFor(user.role)} replace />
 
   async function submit(e: FormEvent) {
     e.preventDefault()
     setBusy(true)
     setError(null)
     try {
-      await signIn(email.trim(), password)
-      navigate(destination, { replace: true })
+      const signedIn = await signIn(email.trim(), password)
+      navigate(destination ?? homeFor(signedIn.role), { replace: true })
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'Something went wrong. Try again.')
       setPassword('')

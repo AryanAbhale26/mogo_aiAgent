@@ -19,6 +19,9 @@ export default defineConfig({
   },
   test: {
     environment: 'jsdom',
+    globals: true, // lets Testing Library clean up the page after every test by itself
+    // Running test files in parallel workers is flaky on Windows ("failed to find the runner").
+    fileParallelism: false,
     setupFiles: ['./src/test/setup.ts'],
     css: false,
   },
