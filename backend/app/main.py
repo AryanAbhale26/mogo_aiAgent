@@ -7,11 +7,12 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from pymongo.database import Database
 
-from app.api.routes import admin, auth, chat, documents, health
+from app.api.routes import admin, auth, chat, documents, health, platform
 from app.core.config import Settings, get_settings
 from app.database.indexes import ensure_indexes
 from app.ingestion.pipeline import recover_interrupted_jobs
 from app.services.chat_service import ChatService
+from app.services.workspace_service import migrate_to_workspaces
 from app.vectorstore.pinecone_client import KnowledgeBase
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
@@ -70,6 +71,9 @@ def create_app(
                 logger.error("MongoDB failed to connect: %s", app.state.startup_errors["database"])
         if app.state.db is not None:
             ensure_indexes(app.state.db)
+            moved_to = migrate_to_workspaces(app.state.db, settings.default_workspace_name)
+            if moved_to:
+                logger.warning("Moved existing data into workspace %s (one-time upgrade)", moved_to)
             recovered = recover_interrupted_jobs(app.state.db)
             if recovered:
                 logger.warning("Marked %s interrupted ingestion job(s) as FAILED (retry them in the admin panel)",
@@ -113,6 +117,7 @@ def create_app(
     app.include_router(chat.router)
     app.include_router(admin.router)
     app.include_router(documents.router)
+    app.include_router(platform.router)
     return app
 
 

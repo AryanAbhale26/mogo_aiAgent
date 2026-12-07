@@ -19,6 +19,8 @@ class Settings(BaseSettings):
     )
 
     app_name: str = "Mogo"
+    # Where data created before workspaces existed is moved on first start.
+    default_workspace_name: str = "Mogo"
     app_env: str = "development"
     frontend_url: str = "http://localhost:5173"
 

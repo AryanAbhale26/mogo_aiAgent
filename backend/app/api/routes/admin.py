@@ -19,32 +19,34 @@ def _user_error(exc: user_service.UserError) -> HTTPException:
 
 
 @router.get("/dashboard", response_model=DashboardOut)
-def dashboard(db: DB, _admin: AdminUser) -> DashboardOut:
-    return dashboard_service.build_dashboard(db)
+def dashboard(db: DB, admin: AdminUser) -> DashboardOut:
+    return dashboard_service.build_dashboard(db, admin["workspace_id"])
 
 
 @router.get("/users", response_model=Page[UserOut])
-def list_users(db: DB, _admin: AdminUser, page: PageNo = 1, page_size: PageSize = 20,
+def list_users(db: DB, admin: AdminUser, page: PageNo = 1, page_size: PageSize = 20,
                search: Annotated[str | None, Query(max_length=100)] = None, role: Role | None = None) -> Page[UserOut]:
-    items, total = user_service.list_users(db, page=page, page_size=page_size, search=search, role=role)
+    items, total = user_service.list_users(db, workspace_id=admin["workspace_id"], page=page, page_size=page_size,
+                                           search=search, role=role)
     return Page(items=items, total=total, page=page, page_size=page_size)
 
 
 @router.post("/users", response_model=UserOut, status_code=status.HTTP_201_CREATED)
 def create_user(body: CreateUserRequest, db: DB, admin: AdminUser) -> UserOut:
     try:
-        user = user_service.create_user(db, name=body.name, email=body.email, password=body.password, role=body.role)
+        user = user_service.create_user(db, name=body.name, email=body.email, password=body.password, role=body.role,
+                                        workspace_id=admin["workspace_id"])
     except user_service.UserError as exc:
         raise _user_error(exc) from None
     audit_service.record(db, action="user.created", resource_type="user", resource_id=str(user["_id"]),
-                         actor_id=str(admin["_id"]), actor_email=admin["email"],
+                         actor_id=str(admin["_id"]), actor_email=admin["email"], workspace_id=admin["workspace_id"],
                          metadata={"email": user["email"], "role": user["role"]})
     return user_service.to_out(user)
 
 
 @router.get("/users/{user_id}", response_model=UserOut)
-def get_user(user_id: str, db: DB, _admin: AdminUser) -> UserOut:
-    user = user_service.get_by_id(db, user_id)
+def get_user(user_id: str, db: DB, admin: AdminUser) -> UserOut:
+    user = user_service.get_in_workspace(db, admin["workspace_id"], user_id)
     if user is None:
         raise HTTPException(status_code=404, detail="User not found.")
     return user_service.to_out(user)
@@ -52,14 +54,14 @@ def get_user(user_id: str, db: DB, _admin: AdminUser) -> UserOut:
 
 @router.patch("/users/{user_id}", response_model=UserOut)
 def update_user(user_id: str, body: UpdateUserRequest, db: DB, admin: AdminUser) -> UserOut:
-    before = user_service.get_by_id(db, user_id)
+    before = user_service.get_in_workspace(db, admin["workspace_id"], user_id)
     try:
         user, changes = user_service.update_user(db, actor=admin, user_id=user_id, name=body.name, role=body.role,
                                                  is_active=body.is_active)
     except user_service.UserError as exc:
         raise _user_error(exc) from None
 
-    actor = {"actor_id": str(admin["_id"]), "actor_email": admin["email"]}
+    actor = {"actor_id": str(admin["_id"]), "actor_email": admin["email"], "workspace_id": admin["workspace_id"]}
     if "role" in changes:
         audit_service.record(db, action="user.role_changed", resource_type="user", resource_id=user_id, **actor,
                              metadata={"from": before["role"], "to": changes["role"], "email": user["email"]})
@@ -79,8 +81,9 @@ def deactivate_user(user_id: str, db: DB, admin: AdminUser) -> UserOut:
 
 
 @router.get("/audit-logs", response_model=Page[AuditLogOut])
-def audit_logs(db: DB, _admin: AdminUser, page: PageNo = 1, page_size: PageSize = 50,
+def audit_logs(db: DB, admin: AdminUser, page: PageNo = 1, page_size: PageSize = 50,
                action: Annotated[str | None, Query(max_length=60)] = None,
                actor_id: Annotated[str | None, Query(max_length=40)] = None) -> Page[AuditLogOut]:
-    items, total = audit_service.list_logs(db, page=page, page_size=page_size, action=action, actor_id=actor_id)
+    items, total = audit_service.list_logs(db, workspace_id=admin["workspace_id"], page=page, page_size=page_size,
+                                           action=action, actor_id=actor_id)
     return Page(items=items, total=total, page=page, page_size=page_size)

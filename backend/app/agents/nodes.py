@@ -34,7 +34,7 @@ class LLM(Protocol):
 
 
 class Retriever(Protocol):
-    def search(self, query: str) -> list[KBChunk]: ...
+    def search(self, query: str, workspace_id: str) -> list[KBChunk]: ...
 
 
 class WebSearch(Protocol):
@@ -99,7 +99,7 @@ class AgentNodes:
 
     # --- private KB --------------------------------------------------------
     def retrieve_kb(self, state: AgentState) -> dict:
-        chunks = self.retriever.search(state["current_query"])
+        chunks = self.retriever.search(state["current_query"], state["workspace_id"])
         safe = [c for c in chunks if not looks_like_prompt_injection(c.content)]
         dropped = len(chunks) - len(safe)
         return {"kb_chunks": safe,

@@ -32,7 +32,7 @@ def chat(
     user_message_id = history.add_user_message(db, user_id, session_id, body.question)
 
     try:
-        response = service.ask(body.question)
+        response = service.ask(body.question, user["workspace_id"])
     except LLMBusyError:
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,

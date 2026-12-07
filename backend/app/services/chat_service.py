@@ -38,9 +38,9 @@ class ChatService:
         nodes = AgentNodes(llm, retriever, web, max_question_chars=max_question_chars, max_rewrites=max_rewrites)
         self._graph = build_graph(nodes)
 
-    def ask(self, question: str) -> ChatResponse:
+    def ask(self, question: str, workspace_id: str = "") -> ChatResponse:
         started = time.perf_counter()
-        state: AgentState = self._graph.invoke(new_state(question))
+        state: AgentState = self._graph.invoke(new_state(question, workspace_id))
         latency_ms = int((time.perf_counter() - started) * 1000)
         logger.info(
             "chat answered source=%s rewrites=%s steps=%s latency_ms=%s",

@@ -51,33 +51,39 @@ def job_out(job: dict, filename: str) -> JobOut:
     )
 
 
-def _get(db: Database, document_id: str) -> dict:
-    doc = db.documents.find_one({"_id": ObjectId(document_id)}) if ObjectId.is_valid(document_id) else None
+def _get(db: Database, workspace_id: str, document_id: str) -> dict:
+    """A document only if it belongs to this workspace (others look like "not found")."""
+    doc = (db.documents.find_one({"_id": ObjectId(document_id), "workspace_id": workspace_id})
+           if ObjectId.is_valid(document_id) else None)
     if doc is None:
         raise DocumentError("Document not found.", 404)
     return doc
 
 
-def _check_duplicate(db: Database, checksum: str, filename: str) -> None:
-    existing = db.documents.find_one({"checksum": checksum, "status": {"$ne": "DELETING"}}, {"original_filename": 1})
+def _check_duplicate(db: Database, workspace_id: str, checksum: str, filename: str) -> None:
+    existing = db.documents.find_one({"workspace_id": workspace_id, "checksum": checksum,
+                                      "status": {"$ne": "DELETING"}}, {"original_filename": 1})
     if existing is not None:
         raise DocumentError(f"{filename}: the same file is already uploaded as '{existing['original_filename']}'.", 409)
 
 
-def _new_job(db: Database, document_id: str, version: int, status: str, retry_count: int = 0) -> str:
+def _new_job(db: Database, workspace_id: str, document_id: str, version: int, status: str,
+             retry_count: int = 0) -> str:
     now = utcnow()
     result = db.ingestion_jobs.insert_one({
-        "document_id": document_id, "version_number": version, "status": status, "retry_count": retry_count,
+        "workspace_id": workspace_id, "document_id": document_id, "version_number": version, "status": status,
+        "retry_count": retry_count,
         "error_message": None, "created_at": now, "updated_at": now, "started_at": None, "completed_at": None,
     })
     return str(result.inserted_id)
 
 
-def _add_version(db: Database, settings: Settings, document_id: str, version: int, file: CheckedFile,
-                 actor_id: str) -> Path:
+def _add_version(db: Database, settings: Settings, workspace_id: str, document_id: str, version: int,
+                 file: CheckedFile, actor_id: str) -> Path:
     path = save_version(Path(settings.storage_dir), document_id, version, file)
     db.document_versions.insert_one({
-        "document_id": document_id, "version_number": version, "storage_path": str(path),
+        "workspace_id": workspace_id, "document_id": document_id, "version_number": version,
+        "storage_path": str(path),
         "original_filename": file.original_filename, "file_size": file.size, "checksum": file.checksum,
         "created_at": utcnow(), "created_by": actor_id,
     })
@@ -86,47 +92,50 @@ def _add_version(db: Database, settings: Settings, document_id: str, version: in
 
 def upload(db: Database, settings: Settings, file: CheckedFile, actor: dict) -> tuple[DocumentOut, str]:
     """Stores the file and creates its records. Returns (document, job id to process)."""
-    _check_duplicate(db, file.checksum, file.original_filename)
+    ws = actor["workspace_id"]
+    _check_duplicate(db, ws, file.checksum, file.original_filename)
     actor_id = str(actor["_id"])
     oid = ObjectId()
     document_id = str(oid)
-    path = _add_version(db, settings, document_id, 1, file, actor_id)
+    path = _add_version(db, settings, ws, document_id, 1, file, actor_id)
     now = utcnow()
     doc = {
-        "_id": oid, "filename": path.name, "original_filename": file.original_filename, "storage_path": str(path),
+        "_id": oid, "workspace_id": ws, "filename": path.name, "original_filename": file.original_filename,
+        "storage_path": str(path),
         "mime_type": file.mime_type, "file_size": file.size, "checksum": file.checksum, "uploaded_by": actor_id,
         "current_version": 1, "indexed_version": None, "status": "UPLOADED", "last_error": None,
         "created_at": now, "updated_at": now,
     }
     db.documents.insert_one(doc)
-    job_id = _new_job(db, document_id, 1, "UPLOADED")
+    job_id = _new_job(db, ws, document_id, 1, "UPLOADED")
     audit_service.record(db, action="document.uploaded", resource_type="document", resource_id=document_id,
-                         actor_id=actor_id, actor_email=actor["email"],
+                         actor_id=actor_id, actor_email=actor["email"], workspace_id=ws,
                          metadata={"filename": file.original_filename, "size": file.size})
     return _doc_out(doc, _users(db, {actor_id})), job_id
 
 
 def replace(db: Database, settings: Settings, document_id: str, file: CheckedFile,
             actor: dict) -> tuple[DocumentOut, str]:
-    doc = _get(db, document_id)
+    ws = actor["workspace_id"]
+    doc = _get(db, ws, document_id)
     if doc["status"] in ACTIVE_STATES or doc["status"] == "DELETING":
         raise DocumentError("This document is still being processed. Wait until it finishes.", 409)
     if file.checksum == doc["checksum"]:
         raise DocumentError("This is the same file as the current version.", 409)
-    _check_duplicate(db, file.checksum, file.original_filename)
+    _check_duplicate(db, ws, file.checksum, file.original_filename)
 
     actor_id = str(actor["_id"])
     version = doc["current_version"] + 1
-    path = _add_version(db, settings, document_id, version, file, actor_id)
+    path = _add_version(db, settings, ws, document_id, version, file, actor_id)
     updates = {
         "filename": path.name, "original_filename": file.original_filename, "storage_path": str(path),
         "mime_type": file.mime_type, "file_size": file.size, "checksum": file.checksum,
         "current_version": version, "status": "UPLOADED", "last_error": None, "updated_at": utcnow(),
     }
     db.documents.update_one({"_id": doc["_id"]}, {"$set": updates})
-    job_id = _new_job(db, document_id, version, "UPLOADED")
+    job_id = _new_job(db, ws, document_id, version, "UPLOADED")
     audit_service.record(db, action="document.replaced", resource_type="document", resource_id=document_id,
-                         actor_id=actor_id, actor_email=actor["email"],
+                         actor_id=actor_id, actor_email=actor["email"], workspace_id=ws,
                          metadata={"filename": file.original_filename, "version": version,
                                    "previous_filename": doc["original_filename"]})
     doc.update(updates)
@@ -134,27 +143,29 @@ def replace(db: Database, settings: Settings, document_id: str, file: CheckedFil
 
 
 def retry(db: Database, document_id: str, actor: dict) -> tuple[DocumentOut, str]:
-    doc = _get(db, document_id)
+    ws = actor["workspace_id"]
+    doc = _get(db, ws, document_id)
     if doc["status"] != "FAILED":
         raise DocumentError("Only failed documents can be retried.", 409)
     last = db.ingestion_jobs.find_one({"document_id": document_id}, sort=[("created_at", -1)])
     retries = (last or {}).get("retry_count", 0) + 1
-    job_id = _new_job(db, document_id, doc["current_version"], "RETRYING", retry_count=retries)
+    job_id = _new_job(db, ws, document_id, doc["current_version"], "RETRYING", retry_count=retries)
     db.documents.update_one({"_id": doc["_id"]}, {"$set": {"status": "RETRYING", "updated_at": utcnow()}})
     audit_service.record(db, action="document.retried", resource_type="document", resource_id=document_id,
-                         actor_id=str(actor["_id"]), actor_email=actor["email"],
+                         actor_id=str(actor["_id"]), actor_email=actor["email"], workspace_id=ws,
                          metadata={"version": doc["current_version"], "retry_count": retries})
     doc["status"] = "RETRYING"
     return _doc_out(doc, _users(db, {doc["uploaded_by"]})), job_id
 
 
 def delete(db: Database, settings: Settings, kb: KnowledgeBase, document_id: str, actor: dict) -> None:
-    doc = _get(db, document_id)
+    ws = actor["workspace_id"]
+    doc = _get(db, ws, document_id)
     if doc["status"] in ACTIVE_STATES:
         raise DocumentError("This document is still being processed. Wait until it finishes.", 409)
     db.documents.update_one({"_id": doc["_id"]}, {"$set": {"status": "DELETING", "updated_at": utcnow()}})
     try:
-        kb.delete_prefix(f"{document_id}-")  # every version's vectors
+        kb.delete_prefix(f"{document_id}-", ws)  # every version's vectors
     except Exception:
         # Search ignores documents marked DELETING, so nothing leaks; the admin can try again.
         db.documents.update_one({"_id": doc["_id"]}, {"$set": {"status": "FAILED", "updated_at": utcnow(),
@@ -165,13 +176,13 @@ def delete(db: Database, settings: Settings, kb: KnowledgeBase, document_id: str
         collection.delete_many({"document_id": document_id})
     db.documents.delete_one({"_id": doc["_id"]})
     audit_service.record(db, action="document.deleted", resource_type="document", resource_id=document_id,
-                         actor_id=str(actor["_id"]), actor_email=actor["email"],
+                         actor_id=str(actor["_id"]), actor_email=actor["email"], workspace_id=ws,
                          metadata={"filename": doc["original_filename"], "versions": doc["current_version"]})
 
 
-def list_documents(db: Database, *, page: int, page_size: int, search: str | None = None,
+def list_documents(db: Database, *, workspace_id: str, page: int, page_size: int, search: str | None = None,
                    status: str | None = None) -> tuple[list[DocumentOut], int]:
-    query: dict = {}
+    query: dict = {"workspace_id": workspace_id}
     if search:
         query["original_filename"] = {"$regex": re.escape(search.strip()), "$options": "i"}
     if status:
@@ -182,8 +193,8 @@ def list_documents(db: Database, *, page: int, page_size: int, search: str | Non
     return [_doc_out(d, users) for d in docs], total
 
 
-def get_detail(db: Database, document_id: str) -> DocumentDetail:
-    doc = _get(db, document_id)
+def get_detail(db: Database, workspace_id: str, document_id: str) -> DocumentDetail:
+    doc = _get(db, workspace_id, document_id)
     versions = list(db.document_versions.find({"document_id": document_id}).sort("version_number", -1))
     jobs = list(db.ingestion_jobs.find({"document_id": document_id}).sort("created_at", -1).limit(20))
     users = _users(db, {doc["uploaded_by"], *(v["created_by"] for v in versions)})
@@ -196,16 +207,19 @@ def get_detail(db: Database, document_id: str) -> DocumentDetail:
     )
 
 
-def stored_file(db: Database, document_id: str) -> tuple[Path, str, str]:
-    doc = _get(db, document_id)
+def stored_file(db: Database, workspace_id: str, document_id: str) -> tuple[Path, str, str]:
+    doc = _get(db, workspace_id, document_id)
     path = Path(doc["storage_path"])
     if not path.is_file():
         raise DocumentError("The stored file is missing.", 404)
     return path, doc["original_filename"], doc["mime_type"]
 
 
-def list_jobs(db: Database, *, page: int, page_size: int, status: str | None = None) -> tuple[list[JobOut], int]:
-    query: dict = {"status": status} if status else {}
+def list_jobs(db: Database, *, workspace_id: str, page: int, page_size: int,
+              status: str | None = None) -> tuple[list[JobOut], int]:
+    query: dict = {"workspace_id": workspace_id}
+    if status:
+        query["status"] = status
     total = db.ingestion_jobs.count_documents(query)
     jobs = list(db.ingestion_jobs.find(query).sort("created_at", -1).skip((page - 1) * page_size).limit(page_size))
     ids = [ObjectId(j["document_id"]) for j in jobs if ObjectId.is_valid(j["document_id"])]

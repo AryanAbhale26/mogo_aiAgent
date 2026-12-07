@@ -20,10 +20,12 @@ def record(
     actor_email: str | None = None,
     resource_id: str | None = None,
     metadata: dict | None = None,
+    workspace_id: str | None = None,
 ) -> None:
     """Write one audit entry. A failure is logged loudly but does not break the user's action."""
     try:
         db.audit_logs.insert_one({
+            "workspace_id": workspace_id,
             "actor_id": actor_id,
             "actor_email": actor_email,
             "action": action,
@@ -49,9 +51,9 @@ def to_out(doc: dict) -> AuditLogOut:
     )
 
 
-def list_logs(db: Database, *, page: int, page_size: int, action: str | None = None,
+def list_logs(db: Database, *, workspace_id: str, page: int, page_size: int, action: str | None = None,
               actor_id: str | None = None) -> tuple[list[AuditLogOut], int]:
-    query: dict = {}
+    query: dict = {"workspace_id": workspace_id}
     if action:
         query["action"] = action
     if actor_id and ObjectId.is_valid(actor_id):

@@ -1,4 +1,4 @@
-from tests.conftest import add_user, login
+from tests.conftest import add_user, login, workspace
 
 
 def admin_headers(client, db):
@@ -108,12 +108,11 @@ def test_dashboard_counts_are_live(client, db):
     headers = admin_headers(client, db)
     add_user(db)
     add_user(db, email="gone@example.com", active=False)
-    db.documents.insert_many(
-        [
-            {"original_filename": "a.pdf", "status": "INDEXED", "created_at": __import__("datetime").datetime.now()},
-            {"original_filename": "b.pdf", "status": "FAILED", "created_at": __import__("datetime").datetime.now()},
-        ]
-    )
+    now = __import__("datetime").datetime.now()
+    db.documents.insert_many([
+        {"workspace_id": workspace(db), "original_filename": "a.pdf", "status": "INDEXED", "created_at": now},
+        {"workspace_id": workspace(db), "original_filename": "b.pdf", "status": "FAILED", "created_at": now},
+    ])
     d = client.get("/api/admin/dashboard", headers=headers).json()
     assert d["total_users"] == 3 and d["total_employees"] == 2 and d["active_users"] == 2
     assert d["documents"] == {"total": 2, "indexed": 1, "processing": 0, "failed": 1}

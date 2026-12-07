@@ -22,7 +22,7 @@ def normalize_email(email: str) -> str:
     return email.strip().lower()
 
 
-def to_out(doc: dict) -> UserOut:
+def to_out(doc: dict, workspace_name: str | None = None) -> UserOut:
     return UserOut(
         id=str(doc["_id"]),
         name=doc["name"],
@@ -32,7 +32,16 @@ def to_out(doc: dict) -> UserOut:
         created_at=as_utc(doc["created_at"]),
         updated_at=as_utc(doc["updated_at"]),
         last_login_at=as_utc(doc["last_login_at"]) if doc.get("last_login_at") else None,
+        workspace_id=doc["workspace_id"],
+        workspace_name=workspace_name,
+        is_platform_owner=bool(doc.get("is_platform_owner")),
     )
+
+
+def to_out_with_workspace(db: Database, doc: dict) -> UserOut:
+    ws = db.workspaces.find_one({"_id": ObjectId(doc["workspace_id"])}, {"name": 1}) if ObjectId.is_valid(
+        doc.get("workspace_id", "")) else None
+    return to_out(doc, ws["name"] if ws else None)
 
 
 def get_by_id(db: Database, user_id: str) -> dict | None:
@@ -41,13 +50,23 @@ def get_by_id(db: Database, user_id: str) -> dict | None:
     return db.users.find_one({"_id": ObjectId(user_id)})
 
 
+def get_in_workspace(db: Database, workspace_id: str, user_id: str) -> dict | None:
+    """A user only if they belong to this workspace (other workspaces' users look like "not found")."""
+    if not ObjectId.is_valid(user_id):
+        return None
+    return db.users.find_one({"_id": ObjectId(user_id), "workspace_id": workspace_id})
+
+
 def get_by_email(db: Database, email: str) -> dict | None:
     return db.users.find_one({"email": normalize_email(email)})
 
 
-def create_user(db: Database, *, name: str, email: str, password: str, role: str) -> dict:
+def create_user(db: Database, *, name: str, email: str, password: str, role: str, workspace_id: str,
+                is_platform_owner: bool = False) -> dict:
     now = utcnow()
     doc = {
+        "workspace_id": workspace_id,
+        "is_platform_owner": is_platform_owner,
         "name": name.strip(),
         "email": normalize_email(email),
         "password_hash": hash_password(password),
@@ -65,9 +84,9 @@ def create_user(db: Database, *, name: str, email: str, password: str, role: str
     return doc
 
 
-def list_users(db: Database, *, page: int, page_size: int, search: str | None = None,
+def list_users(db: Database, *, workspace_id: str, page: int, page_size: int, search: str | None = None,
                role: str | None = None) -> tuple[list[UserOut], int]:
-    query: dict = {}
+    query: dict = {"workspace_id": workspace_id}
     if search:
         pattern = re.escape(search.strip())
         query["$or"] = [{"name": {"$regex": pattern, "$options": "i"}},
@@ -79,14 +98,15 @@ def list_users(db: Database, *, page: int, page_size: int, search: str | None = 
     return [to_out(d) for d in cursor], total
 
 
-def _active_admin_count(db: Database) -> int:
-    return db.users.count_documents({"role": "ADMIN", "is_active": True})
+def _active_admin_count(db: Database, workspace_id: str) -> int:
+    return db.users.count_documents({"workspace_id": workspace_id, "role": "ADMIN", "is_active": True})
 
 
 def update_user(db: Database, *, actor: dict, user_id: str, name: str | None, role: str | None,
                 is_active: bool | None) -> tuple[dict, dict]:
-    """Returns (updated user, changes made). Enforces: no self-demotion/deactivation, keep one admin."""
-    target = get_by_id(db, user_id)
+    """Returns (updated user, changes made). Enforces: same workspace, no self-demotion/deactivation,
+    and every workspace keeps at least one active admin."""
+    target = get_in_workspace(db, actor["workspace_id"], user_id)
     if target is None:
         raise UserError("User not found.", 404)
 
@@ -106,7 +126,7 @@ def update_user(db: Database, *, actor: dict, user_id: str, name: str | None, ro
     removes_admin = target["role"] == "ADMIN" and target["is_active"] and (
         changes.get("role") == "EMPLOYEE" or changes.get("is_active") is False
     )
-    if removes_admin and _active_admin_count(db) <= 1:
+    if removes_admin and _active_admin_count(db, target["workspace_id"]) <= 1:
         raise UserError("This is the last active admin. Make someone else an admin first.", 409)
 
     if changes:

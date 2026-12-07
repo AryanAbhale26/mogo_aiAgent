@@ -55,9 +55,11 @@ class FakeRetriever:
             KBChunk(content="VPN access needs MFA.", source="vpn-guide.txt"),
         ]
         self.queries: list[str] = []
+        self.workspaces: list[str] = []
 
-    def search(self, query):
+    def search(self, query, workspace_id=""):
         self.queries.append(query)
+        self.workspaces.append(workspace_id)
         return list(self.chunks)
 
 
@@ -107,11 +109,12 @@ class FakeIndex:
             self.vectors[namespace][v["id"]] = v
 
     def query(self, *, vector, top_k, namespace, include_metadata, filter):
-        scope = filter["access_scope"]["$eq"]
+        wanted = {key: cond["$eq"] for key, cond in filter.items()}
         scored = [
             {"id": vid, "score": sum(a * b for a, b in zip(vector, v["values"], strict=True)),
              "metadata": v["metadata"]}
-            for vid, v in self.vectors[namespace].items() if v["metadata"].get("access_scope") == scope
+            for vid, v in self.vectors[namespace].items()
+            if all(v["metadata"].get(k) == val for k, val in wanted.items())
         ]
         scored.sort(key=lambda m: m["score"], reverse=True)
         return {"matches": scored[:top_k]}
@@ -125,5 +128,8 @@ class FakeIndex:
         for i in ids:
             self.vectors[namespace].pop(i, None)
 
-    def ids(self, namespace="documents"):
+    def ids(self, namespace=None):
+        """Vector ids in one namespace, or in all of them."""
+        if namespace is None:
+            return sorted(i for vectors in self.vectors.values() for i in vectors)
         return sorted(self.vectors[namespace])

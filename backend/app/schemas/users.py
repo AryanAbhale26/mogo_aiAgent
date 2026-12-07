@@ -14,6 +14,9 @@ class UserOut(BaseModel):
     created_at: datetime
     updated_at: datetime
     last_login_at: datetime | None = None
+    workspace_id: str
+    workspace_name: str | None = None
+    is_platform_owner: bool = False
 
 
 class LoginRequest(BaseModel):

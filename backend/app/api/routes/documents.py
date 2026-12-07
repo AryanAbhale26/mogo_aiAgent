@@ -62,25 +62,25 @@ async def upload_documents(
 
 
 @router.get("/documents", response_model=Page[DocumentOut])
-def list_documents(db: DB, _admin: AdminUser, page: PageNo = 1, page_size: PageSize = 20,
+def list_documents(db: DB, admin: AdminUser, page: PageNo = 1, page_size: PageSize = 20,
                    search: str | None = None, status_filter: Annotated[str | None, Query(alias="status")] = None):
-    items, total = document_service.list_documents(db, page=page, page_size=page_size, search=search,
-                                                   status=status_filter)
+    items, total = document_service.list_documents(db, workspace_id=admin["workspace_id"], page=page,
+                                                   page_size=page_size, search=search, status=status_filter)
     return Page(items=items, total=total, page=page, page_size=page_size)
 
 
 @router.get("/documents/{document_id}", response_model=DocumentDetail)
-def get_document(document_id: str, db: DB, _admin: AdminUser) -> DocumentDetail:
+def get_document(document_id: str, db: DB, admin: AdminUser) -> DocumentDetail:
     try:
-        return document_service.get_detail(db, document_id)
+        return document_service.get_detail(db, admin["workspace_id"], document_id)
     except document_service.DocumentError as exc:
         raise _error(exc) from None
 
 
 @router.get("/documents/{document_id}/file")
-def download_document(document_id: str, db: DB, _admin: AdminUser) -> FileResponse:
+def download_document(document_id: str, db: DB, admin: AdminUser) -> FileResponse:
     try:
-        path, filename, mime = document_service.stored_file(db, document_id)
+        path, filename, mime = document_service.stored_file(db, admin["workspace_id"], document_id)
     except document_service.DocumentError as exc:
         raise _error(exc) from None
     return FileResponse(path, media_type=mime, filename=filename)
@@ -120,19 +120,21 @@ def delete_document(document_id: str, db: DB, settings: AppSettings, kb: KB, adm
 
 
 @router.get("/ingestion-jobs", response_model=Page[JobOut])
-def list_jobs(db: DB, _admin: AdminUser, page: PageNo = 1, page_size: PageSize = 30,
+def list_jobs(db: DB, admin: AdminUser, page: PageNo = 1, page_size: PageSize = 30,
               status_filter: Annotated[str | None, Query(alias="status")] = None):
-    items, total = document_service.list_jobs(db, page=page, page_size=page_size, status=status_filter)
+    items, total = document_service.list_jobs(db, workspace_id=admin["workspace_id"], page=page,
+                                              page_size=page_size, status=status_filter)
     return Page(items=items, total=total, page=page, page_size=page_size)
 
 
 @router.get("/settings", response_model=SettingsOut)
-def get_settings_view(request: Request, settings: AppSettings, _admin: AdminUser) -> SettingsOut:
+def get_settings_view(request: Request, settings: AppSettings, admin: AdminUser) -> SettingsOut:
     errors = getattr(request.app.state, "startup_errors", {})
     return SettingsOut(
         app_env=settings.app_env, gemini_model=settings.gemini_model,
         gemini_embedding_model=settings.gemini_embedding_model, embedding_dimensions=settings.embedding_dimensions,
-        pinecone_index_name=settings.pinecone_index_name, pinecone_namespace=settings.pinecone_namespace,
+        pinecone_index_name=settings.pinecone_index_name,
+        pinecone_namespace=f"{settings.pinecone_namespace}-{admin['workspace_id']}",
         retrieval_top_k=settings.retrieval_top_k, chunk_size=settings.chunk_size,
         chunk_overlap=settings.chunk_overlap, max_upload_mb=settings.max_upload_mb,
         max_files_per_upload=settings.max_files_per_upload, max_rewrites=settings.max_rewrites,

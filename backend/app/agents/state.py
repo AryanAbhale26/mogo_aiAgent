@@ -25,6 +25,7 @@ class EvidenceItem(TypedDict):
 
 class AgentState(TypedDict):
     question: str
+    workspace_id: str  # whose knowledge base to search
     current_query: str
     blocked_reason: str
     route: str
@@ -41,9 +42,10 @@ class AgentState(TypedDict):
     trace: Annotated[list[TraceStep], operator.add]
 
 
-def new_state(question: str) -> AgentState:
+def new_state(question: str, workspace_id: str = "") -> AgentState:
     return {
         "question": question,
+        "workspace_id": workspace_id,
         "current_query": question,
         "blocked_reason": "",
         "route": "",
