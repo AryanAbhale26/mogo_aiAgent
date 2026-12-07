@@ -12,12 +12,13 @@ REPO_ROOT = BACKEND_DIR.parent
 
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(
-        env_file=(REPO_ROOT / ".env", BACKEND_DIR / ".env"),
+        # atlas-credentials.env is the file MongoDB Atlas generated (holds MONGODB_URI).
+        env_file=(REPO_ROOT / ".env", REPO_ROOT / "atlas-credentials.env", BACKEND_DIR / ".env"),
         env_file_encoding="utf-8",
         extra="ignore",
     )
 
-    app_name: str = "NovaRetail IT Support Copilot"
+    app_name: str = "Mogo IT Support Copilot"
     app_env: str = "development"
     frontend_url: str = "http://localhost:5173"
 
@@ -47,6 +48,22 @@ class Settings(BaseSettings):
     max_question_chars: int = 2000
     max_rewrites: int = 1
     chat_rate_limit_per_minute: int = 10
+
+    # MongoDB: primary application database (users, chats, audit logs, documents).
+    mongodb_uri: SecretStr | None = None
+    mongodb_database: str = "mogo"
+    mongodb_timeout_ms: int = 8000
+
+    # Login tokens. Set JWT_SECRET_KEY in .env; without it a random key is made at startup
+    # (development only), which signs everyone out whenever the server restarts.
+    jwt_secret_key: SecretStr | None = None
+    jwt_access_token_expire_minutes: int = 15
+    jwt_refresh_token_expire_minutes: int = 60 * 24 * 7
+    login_rate_limit_per_minute: int = 10
+
+    @property
+    def is_production(self) -> bool:
+        return self.app_env.lower() == "production"
 
 
 @lru_cache

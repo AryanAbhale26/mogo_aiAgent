@@ -16,7 +16,13 @@ pinecone==7.3.0
 sentence-transformers==6.0.0
 python-dotenv==1.2.3
 
+# Database and login
+pymongo==4.20.2
+pyjwt==2.15.1
+bcrypt==5.1.0
+
 # Tests and linting
 pytest==9.2.0
 httpx==0.29.0
 ruff==0.17.6
+mongomock==4.3.0
