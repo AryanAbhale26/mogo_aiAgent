@@ -9,14 +9,21 @@ from app.database.indexes import ensure_indexes
 from app.main import create_app
 from app.services import user_service
 from app.services.chat_service import ChatService
-from tests.fakes import FakeLLM, FakeRetriever, FakeWeb
+from app.vectorstore.pinecone_client import KnowledgeBase
+from tests.fakes import FakeEmbedder, FakeIndex, FakeLLM, FakeRetriever, FakeWeb
 
 PASSWORD = "correct-horse-battery"
 
 
 @pytest.fixture
-def settings():
-    return Settings(_env_file=None, jwt_secret_key=SecretStr("test-secret-key-that-is-long-enough-123"))
+def settings(tmp_path):
+    return Settings(_env_file=None, jwt_secret_key=SecretStr("test-secret-key-that-is-long-enough-123"),
+                    storage_dir=tmp_path / "documents", chunk_size=200, chunk_overlap=20)
+
+
+@pytest.fixture
+def knowledge_base():
+    return KnowledgeBase(FakeEmbedder(), FakeIndex(), "documents")
 
 
 @pytest.fixture
@@ -37,9 +44,10 @@ def make_service(llm=None):
 
 
 @pytest.fixture
-def make_client(db, settings):
+def make_client(db, settings, knowledge_base):
     def _make(service=None):
-        return TestClient(create_app(chat_service=service or make_service(), settings=settings, db=db))
+        return TestClient(create_app(chat_service=service or make_service(), settings=settings, db=db,
+                                     knowledge_base=knowledge_base))
     return _make
 
 
