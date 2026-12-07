@@ -1,0 +1,22 @@
+# FastAPI backend (app/). The notebook keeps its own list in rag_ipynb/requirements.txt.
+
+# API
+fastapi==0.165.2
+uvicorn[standard]==0.55.0
+pydantic-settings==2.16.4
+
+# Agentic RAG (same versions as the notebook)
+langgraph==1.2.11
+langchain-core==1.6.0
+langchain-google-genai==4.3.6
+langchain-huggingface==1.2.2
+langchain-pinecone==0.2.13
+langchain-tavily==0.2.18
+pinecone==7.3.0
+sentence-transformers==6.0.0
+python-dotenv==1.2.3
+
+# Tests and linting
+pytest==9.2.0
+httpx==0.29.0
+ruff==0.17.6
