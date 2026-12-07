@@ -25,7 +25,7 @@ export function Logo({ size = 28 }: { size?: number }) {
     <span
       role="img"
       aria-label="Mogo"
-      className="inline-flex items-end font-display leading-none font-bold text-ink"
+      className="inline-flex items-baseline font-display leading-none font-bold text-ink"
       style={{ fontSize: size, gap: size * 0.04 }}
     >
       <span aria-hidden>m</span>
