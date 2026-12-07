@@ -1,0 +1,98 @@
+@import 'tailwindcss';
+
+/* Design tokens: route-map palette. Company knowledge = pine line, web = cobalt line. */
+@theme {
+  --font-sans: 'Overpass', ui-sans-serif, system-ui, sans-serif;
+
+  --color-paper: #eef1ec;
+  --color-panel: #f7f9f6;
+  --color-ink: #1d2521;
+  --color-graphite: #59635d;
+  --color-rule: #cbd3cd;
+  --color-pine: #1e6b52;
+  --color-pine-soft: #dbe9e2;
+  --color-cobalt: #2b59c3;
+  --color-cobalt-soft: #dfe6f7;
+  --color-signal: #b3261e;
+  --color-signal-soft: #f6e0de;
+}
+
+@layer base {
+  html {
+    background: var(--color-paper);
+    color: var(--color-ink);
+    font-family: var(--font-sans);
+    font-feature-settings: 'tnum' 1;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--color-cobalt);
+    outline-offset: 2px;
+  }
+}
+
+/* The one orchestrated motion: a route line draws itself when an answer arrives. */
+@keyframes draw-line {
+  from {
+    clip-path: inset(0 100% 0 0);
+  }
+  to {
+    clip-path: inset(0 0 0 0);
+  }
+}
+
+.route-draw {
+  animation: draw-line 900ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes travel {
+  0% {
+    left: 0%;
+  }
+  100% {
+    left: calc(100% - 10px);
+  }
+}
+
+.route-travel {
+  animation: travel 1.6s ease-in-out infinite alternate;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .route-draw,
+  .route-travel {
+    animation: none;
+  }
+}
+
+/* Answer text rendered from markdown */
+.answer-prose p {
+  margin: 0 0 0.85em;
+}
+.answer-prose p:last-child {
+  margin-bottom: 0;
+}
+.answer-prose ul,
+.answer-prose ol {
+  margin: 0 0 0.85em;
+  padding-left: 1.25em;
+}
+.answer-prose ul {
+  list-style: disc;
+}
+.answer-prose ol {
+  list-style: decimal;
+}
+.answer-prose li {
+  margin: 0.25em 0;
+}
+.answer-prose strong {
+  font-weight: 700;
+}
+.answer-prose code {
+  font-size: 0.92em;
+  background: var(--color-pine-soft);
+  padding: 0.05em 0.3em;
+  border-radius: 3px;
+}
