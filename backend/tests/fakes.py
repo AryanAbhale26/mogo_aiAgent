@@ -29,10 +29,15 @@ class FakeLLM:
             return RouteDecision(route=self.route)
         if schema is EvidenceGrade:
             key = "web" if "Web search evidence" in prompt else "kb"
-            return EvidenceGrade(grade=self.queues[key].popleft())
+            return EvidenceGrade(grade=self._next(key))
         if schema is GroundednessGrade:
-            return GroundednessGrade(grade=self.queues[GroundednessGrade].popleft())
+            return GroundednessGrade(grade=self._next(GroundednessGrade))
         raise AssertionError(f"unexpected schema {schema}")
+
+    def _next(self, key):
+        """Pop scripted replies in order; once only one is left, keep repeating it."""
+        queue = self.queues[key]
+        return queue.popleft() if len(queue) > 1 else queue[0]
 
     def generate_text(self, prompt):
         self.prompts.append(prompt)
