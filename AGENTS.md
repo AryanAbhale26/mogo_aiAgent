@@ -80,7 +80,7 @@ For every task:
 - Never invent files, endpoints, environment variables, credentials, cloud resources, or test results.
 - Never overwrite or discard user changes.
 - Never run `git reset --hard`, `git clean -fd`, force-push, history rewrite, or destructive database commands.
-- Push the current short-lived branch after each completed commit. Do not push to `main`, merge, create/close PRs, delete branches, or change remote settings unless the user explicitly authorizes it.
+- Push the current short-lived branch after each completed commit, open a PR to `main`, merge it, and delete the branch. Do not push directly to `main`, close unrelated PRs, delete other branches, or change remote settings unless the user explicitly authorizes it.
 - Do not provision, modify, or destroy AWS resources without explicit approval.
 - Before AWS changes, verify account/identity, region, Free Tier/credit eligibility, resource sizes, and likely charges. Show the plan and wait for approval before apply.
 - Do not assume the two AWS accounts provide two Free Tier allowances or combine credits.
@@ -163,7 +163,7 @@ The first priority is building the application, not DevOps. Follow this order an
 - Use Conventional Commits:
   - `feat:`, `fix:`, `refactor:`, `test:`, `docs:`, `chore:`, `ci:`, `build:`
 - **No AI/Claude attribution**: Do not add Claude (or any AI assistant) as a commit author, `Co-Authored-By:` trailer, or repository contributor in commits, PRs, or documentation.
-- **Automatic branching and short, humanized names & commits**: Automatically follow GitHub Flow before making changes (switch to or create the right short-lived branch, never commit to `main`). Use short, natural, human-sounding branch names that describe the real task, with no `/` (e.g., `feature-setup-backend`, `feature-gemini-client`, `fix-login-error` — avoid `feature/setup-backend` or robotic names like `chore/backend-venv`). Whenever a meaningful, verified feature or milestone is completed, commit the changes automatically with a short, natural, human-sounding Conventional Commit message (avoid long or overly detailed messages) and push the branch to `origin`. Still never push to `main`, force-push, merge, or rewrite history without explicit user approval.
+- **Automatic branching and short, humanized names & commits**: Automatically follow GitHub Flow before making changes (switch to or create the right short-lived branch, never commit to `main`). Use short, natural, human-sounding branch names that describe the real task, with no `/` (e.g., `feature-setup-backend`, `feature-gemini-client`, `fix-login-error` — avoid `feature/setup-backend` or robotic names like `chore/backend-venv`). Whenever a meaningful, verified feature or milestone is completed, commit the changes automatically with a short, natural, human-sounding Conventional Commit message (avoid long or overly detailed messages) and push the branch to `origin`, then open a pull request to `main` with GitHub CLI (`gh pr create --base main --fill`), merge it (`gh pr merge --merge --delete-branch`), then switch to `main`, pull, and delete the local branch. Still never push directly to `main`, force-push, or rewrite history without explicit user approval.
 - Example:
   ```bash
   git switch main
