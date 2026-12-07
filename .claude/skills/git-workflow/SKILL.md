@@ -1,0 +1,37 @@
+---
+name: git-workflow
+description: Safe Git branching, commits, reviews, and collaboration rules.
+---
+
+# Git Workflow
+
+## Before every task
+Run and inspect:
+- `git status --short --branch`
+- `git branch --show-current`
+- `git log -5 --oneline`
+
+Preserve all user changes. Never assume a dirty working tree is disposable.
+
+## Branches and commits (GitHub Flow)
+- Use **GitHub Flow**: `main` is the stable, protected branch. Do not create a permanent `develop` branch.
+- Never commit directly to `main`.
+- Use short-lived branches with prefixes: `feature/<name>`, `fix/<name>`, `hotfix/<name>`, `refactor/<name>`, `test/<name>`, `docs/<name>`, `chore/<name>`.
+- Use Conventional Commit prefixes: `feat:`, `fix:`, `refactor:`, `test:`, `docs:`, `chore:`, `ci:`, `build:`.
+- Automatically switch to or create the right short-lived branch before making changes, and automatically commit whenever a meaningful, verified feature or milestone is completed.
+- Keep commit messages short, natural, and human-sounding (e.g., `feat: add Gemini client wrapper` rather than long robotic paragraphs).
+- Never add Claude (or any AI assistant) as a commit author, `Co-Authored-By:` trailer, or contributor in commits or PRs.
+- Example:
+  ```bash
+  git switch main
+  git pull origin main
+  git switch -c feature/gemini-integration
+  ```
+
+## Approval boundaries
+Do not push, merge, create or close PRs, delete branches, rewrite history, or change remote settings unless the user explicitly asks.
+Never run `git reset --hard`, `git clean -fd`, or force-push unless the user explicitly requests that exact destructive action and confirms the consequences.
+Do not commit `.env`, credentials, private keys, kubeconfigs, Terraform state, plan files containing secrets, or generated artifacts.
+
+## Review
+Before finishing, inspect `git diff` and `git status`. Report files changed, tests run, and anything not verified.
