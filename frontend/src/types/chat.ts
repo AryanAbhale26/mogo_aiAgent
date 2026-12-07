@@ -43,9 +43,45 @@ export interface AssistantMessage {
 
 export type Message = UserMessage | AssistantMessage
 
-export interface Conversation {
+/** One conversation in the sidebar (messages are loaded when it is opened). */
+export interface ConversationSummary {
   id: string
   title: string
-  messages: Message[]
   updatedAt: number
+}
+
+export interface ChatTurnResponse extends ChatResponse {
+  session_id: string
+  user_message_id: string
+  assistant_message_id: string
+}
+
+export interface SessionOut {
+  id: string
+  title: string
+  created_at: string
+  updated_at: string
+}
+
+export interface StoredMessage {
+  id: string
+  role: 'user' | 'assistant'
+  content: string
+  citations: Citation[]
+  trace: TraceStep[]
+  source_used: SourceUsed | null
+  grounded: 'grounded' | 'not_grounded' | null
+  latency_ms: number | null
+  created_at: string
+}
+
+export interface SessionDetail extends SessionOut {
+  messages: StoredMessage[]
+}
+
+export interface Page<T> {
+  items: T[]
+  total: number
+  page: number
+  page_size: number
 }

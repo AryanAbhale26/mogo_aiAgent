@@ -1,10 +1,12 @@
-import type { ChatResponse } from '../types/chat'
+import type { TokenResponse } from '../types/auth'
+import type { ChatTurnResponse, Page, SessionDetail, SessionOut } from '../types/chat'
 
 // Same-origin by default: the Vite dev server forwards /api to FastAPI.
 const API_BASE = import.meta.env.VITE_API_BASE_URL ?? ''
 
 // The agent can take a while when Gemini is busy, but never wait forever.
-const REQUEST_TIMEOUT_MS = 120_000
+const CHAT_TIMEOUT_MS = 120_000
+const DEFAULT_TIMEOUT_MS = 20_000
 
 export class ApiError extends Error {
   readonly status: number
@@ -16,35 +18,137 @@ export class ApiError extends Error {
   }
 }
 
+/*
+ * Sign-in model:
+ * - The short-lived access token is kept only in memory (never localStorage),
+ *   so other scripts on the page can't pick it up from storage.
+ * - The long-lived refresh token is an httpOnly cookie set by the backend; the
+ *   browser sends it to /api/auth automatically and JavaScript can't read it.
+ * - When a request gets 401, we refresh once and retry. If that fails, the
+ *   app is told the session is over and shows the sign-in page.
+ */
+let accessToken: string | null = null
+let onSessionLost: (() => void) | null = null
+let refreshing: Promise<TokenResponse | null> | null = null
+
+export function setSessionLostHandler(handler: (() => void) | null): void {
+  onSessionLost = handler
+}
+
 async function readError(res: Response): Promise<string> {
   try {
     const body = await res.json()
     if (typeof body?.detail === 'string') return body.detail
-    if (Array.isArray(body?.detail)) return 'The question could not be sent. Check it is not empty or too long.'
+    if (Array.isArray(body?.detail)) return 'Check what you entered and try again.'
   } catch {
     /* not JSON */
   }
   return `The server answered with an error (${res.status}). Try again.`
 }
 
-export async function askQuestion(question: string, signal?: AbortSignal): Promise<ChatResponse> {
-  const timeout = AbortSignal.timeout(REQUEST_TIMEOUT_MS)
+async function send(path: string, init: RequestInit, timeoutMs: number, signal?: AbortSignal): Promise<Response> {
+  const timeout = AbortSignal.timeout(timeoutMs)
   const combined = signal ? AbortSignal.any([signal, timeout]) : timeout
-
-  let res: Response
   try {
-    res = await fetch(`${API_BASE}/api/chat`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ question }),
-      signal: combined,
-    })
+    return await fetch(`${API_BASE}${path}`, { ...init, credentials: 'include', signal: combined })
   } catch (err) {
-    if (timeout.aborted) throw new ApiError('The answer took too long. Try again in a moment.', 0)
+    if (timeout.aborted) throw new ApiError('Mogo took too long to answer. Try again in a moment.', 0)
     if (err instanceof DOMException && err.name === 'AbortError') throw err
-    throw new ApiError("Can't reach the help service. Check that the backend is running.", 0)
+    throw new ApiError("Can't reach Mogo. Check that the backend is running.", 0)
+  }
+}
+
+/** Swap the refresh cookie for a new access token. Parallel callers share one request. */
+export function refreshSession(): Promise<TokenResponse | null> {
+  refreshing ??= (async () => {
+    try {
+      const res = await send('/api/auth/refresh', { method: 'POST' }, DEFAULT_TIMEOUT_MS)
+      if (!res.ok) {
+        accessToken = null
+        return null
+      }
+      const body = (await res.json()) as TokenResponse
+      accessToken = body.access_token
+      return body
+    } catch {
+      return null
+    } finally {
+      refreshing = null
+    }
+  })()
+  return refreshing
+}
+
+interface AuthedOptions {
+  timeoutMs?: number
+  signal?: AbortSignal
+}
+
+/** A request that needs the user to be signed in. */
+async function authed<T>(path: string, init: RequestInit = {}, opts: AuthedOptions = {}): Promise<T> {
+  const attempt = () => {
+    const headers = new Headers(init.headers)
+    if (accessToken) headers.set('Authorization', `Bearer ${accessToken}`)
+    return send(path, { ...init, headers }, opts.timeoutMs ?? DEFAULT_TIMEOUT_MS, opts.signal)
   }
 
+  let res = await attempt()
+  if (res.status === 401) {
+    // A 401 means the request was refused before anything ran, so retrying is safe.
+    if (await refreshSession()) res = await attempt()
+    if (res.status === 401) {
+      accessToken = null
+      onSessionLost?.()
+      throw new ApiError(await readError(res), 401)
+    }
+  }
   if (!res.ok) throw new ApiError(await readError(res), res.status)
-  return (await res.json()) as ChatResponse
+  if (res.status === 204) return undefined as T
+  return (await res.json()) as T
+}
+
+const JSON_HEADERS = { 'Content-Type': 'application/json' }
+
+export async function login(email: string, password: string): Promise<TokenResponse> {
+  const res = await send(
+    '/api/auth/login',
+    { method: 'POST', headers: JSON_HEADERS, body: JSON.stringify({ email, password }) },
+    DEFAULT_TIMEOUT_MS,
+  )
+  if (!res.ok) throw new ApiError(await readError(res), res.status)
+  const body = (await res.json()) as TokenResponse
+  accessToken = body.access_token
+  return body
+}
+
+/** Ends the session on the server. Always clears the local token, even if the server can't be reached. */
+export async function logout(): Promise<void> {
+  const headers = new Headers()
+  if (accessToken) headers.set('Authorization', `Bearer ${accessToken}`)
+  accessToken = null
+  try {
+    await send('/api/auth/logout', { method: 'POST', headers }, DEFAULT_TIMEOUT_MS)
+  } catch {
+    /* signed out locally either way */
+  }
+}
+
+export function askQuestion(question: string, sessionId: string | null, signal?: AbortSignal) {
+  return authed<ChatTurnResponse>(
+    '/api/chat',
+    { method: 'POST', headers: JSON_HEADERS, body: JSON.stringify({ question, session_id: sessionId }) },
+    { timeoutMs: CHAT_TIMEOUT_MS, signal },
+  )
+}
+
+export function listSessions() {
+  return authed<Page<SessionOut>>('/api/chat/sessions?page_size=50')
+}
+
+export function getSession(id: string) {
+  return authed<SessionDetail>(`/api/chat/sessions/${encodeURIComponent(id)}`)
+}
+
+export function deleteSession(id: string) {
+  return authed<void>(`/api/chat/sessions/${encodeURIComponent(id)}`, { method: 'DELETE' })
 }

@@ -27,7 +27,7 @@ export function SourceList({ citations, messageId }: { citations: Citation[]; me
               className="grid scroll-mt-24 grid-cols-[1.5rem_1fr] gap-x-3 rounded-sm target:bg-cobalt-soft/60 target:outline target:outline-4 target:outline-cobalt-soft/60"
             >
               <span
-                className="mt-0.5 flex size-6 items-center justify-center rounded-full text-xs font-bold text-white"
+                className="mt-0.5 flex size-6 items-center justify-center rounded-full text-xs font-bold text-paper"
                 style={{ background: internal ? 'var(--color-pine)' : 'var(--color-cobalt)' }}
               >
                 {c.id}

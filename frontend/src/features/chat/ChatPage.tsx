@@ -9,19 +9,20 @@ import { Answer, Question } from './Exchange'
 import { PendingRoute } from './RouteLine'
 
 interface Pending {
-  conversationId: string
+  conversationId: string | null // null = a brand-new conversation
   question: string
   startedAt: number
 }
 
 interface Failure {
-  conversationId: string
+  conversationId: string | null
   question: string
   message: string
 }
 
 export function ChatPage() {
-  const { conversations, active, activeId, setActiveId, startNew, addMessage, remove } = useConversations()
+  const { conversations, activeId, activeRef, messages, loading, error, open, startNew, append, setActive, reload, remove } =
+    useConversations()
   const [pending, setPending] = useState<Pending | null>(null)
   const [failure, setFailure] = useState<Failure | null>(null)
   const [now, setNow] = useState(() => Date.now())
@@ -38,18 +39,22 @@ export function ChatPage() {
 
   useEffect(() => {
     endRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' })
-  }, [active?.messages.length, pending, failure])
+  }, [messages.length, pending, failure])
 
-  async function run(conversationId: string, question: string) {
+  async function run(conversationId: string | null, question: string) {
     const controller = new AbortController()
     abortRef.current = controller
     setFailure(null)
     setPending({ conversationId, question, startedAt: Date.now() })
     try {
-      const response = await askQuestion(question, controller.signal)
-      const id = newId()
-      setFreshId(id)
-      addMessage(conversationId, { id, role: 'assistant', createdAt: Date.now(), response })
+      const res = await askQuestion(question, conversationId, controller.signal)
+      // Only show the answer if the user is still looking at the conversation it belongs to.
+      if (activeRef.current === conversationId) {
+        if (conversationId === null) setActive(res.session_id)
+        setFreshId(res.assistant_message_id)
+        append({ id: res.assistant_message_id, role: 'assistant', createdAt: Date.now(), response: res })
+      }
+      void reload()
     } catch (err) {
       if (err instanceof DOMException && err.name === 'AbortError') return
       const message = err instanceof ApiError ? err.message : 'Something went wrong. Try again.'
@@ -62,8 +67,8 @@ export function ChatPage() {
 
   function ask(question: string) {
     if (pending) return
-    const conversationId = addMessage(activeId, { id: newId(), role: 'user', content: question, createdAt: Date.now() })
-    void run(conversationId, question)
+    append({ id: newId(), role: 'user', content: question, createdAt: Date.now() })
+    void run(activeId, question)
   }
 
   function cancel() {
@@ -71,7 +76,9 @@ export function ChatPage() {
   }
 
   function select(id: string) {
-    setActiveId(id)
+    if (pending) return
+    void open(id)
+    setFailure(null)
     setMenuOpen(false)
   }
 
@@ -85,10 +92,13 @@ export function ChatPage() {
       activeId={activeId}
       onSelect={select}
       onNew={() => {
+        if (pending) return
         startNew()
+        setFailure(null)
         setMenuOpen(false)
       }}
-      onDelete={remove}
+      onDelete={(id) => void remove(id)}
+      busy={!!pending}
     />
   )
 
@@ -120,11 +130,16 @@ export function ChatPage() {
 
         <main className="flex-1 overflow-y-auto">
           <div className="mx-auto w-full max-w-3xl px-5 py-8 sm:px-8">
-            {!active && !showPending ? (
+            {messages.length === 0 && !showPending && !loading && !activeId ? (
               <EmptyState onPick={ask} disabled={!!pending} />
             ) : (
               <div className="space-y-10">
-                {active?.messages.map((m) =>
+                {loading && (
+                  <p role="status" className="text-sm text-graphite">
+                    Loading conversation…
+                  </p>
+                )}
+                {messages.map((m) =>
                   m.role === 'user' ? (
                     <div key={m.id} className="border-t border-rule pt-8 first:border-t-0 first:pt-0">
                       <Question text={m.content} />
@@ -159,6 +174,11 @@ export function ChatPage() {
                   </div>
                 )}
               </div>
+            )}
+            {error && (
+              <p role="alert" className="mt-6 text-sm font-medium text-signal">
+                {error}
+              </p>
             )}
             <div ref={endRef} />
           </div>

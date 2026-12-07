@@ -1,36 +1,69 @@
 @import 'tailwindcss';
 
-/* Design tokens: route-map palette. Company knowledge = pine line, web = cobalt line. */
-@theme {
-  --font-sans: 'Overpass', ui-sans-serif, system-ui, sans-serif;
-  --font-display: 'Unbounded', 'Overpass', ui-sans-serif, sans-serif;
+@font-face {
+  font-family: 'Geist Pixel Circle';
+  src: url('/fonts/GeistPixel-Circle.woff2') format('woff2');
+  font-weight: 400;
+  font-display: swap;
+}
 
-  --color-paper: #eef1ec;
-  --color-panel: #f7f9f6;
-  --color-ink: #1d2521;
-  --color-graphite: #59635d;
-  --color-rule: #cbd3cd;
-  --color-pine: #1e6b52;
-  --color-pine-soft: #dbe9e2;
-  --color-cobalt: #2b59c3;
-  --color-cobalt-soft: #dfe6f7;
-  --color-signal: #b3261e;
-  --color-signal-soft: #f6e0de;
+/* Design tokens from frontend-design.md. Keep these exact. */
+:root {
+  --bg: #000000;
+  --text: #ffffff;
+  --muted: #8e8e8e;
+  --nav-text: #2e2e2e;
+  --pill-dark: #28282a;
+  --sign-in-text: #c8c8c8;
+
+  --nav-shadow: 0 4px 14px rgba(0, 0, 0, 0.16);
+
+  --trust-bg: #28282a;
+  --trust-border: rgba(255, 255, 255, 0.4);
+  --trust-text: #c4c2c3;
+
+  --font-sans: 'Inter', 'Segoe UI', system-ui, sans-serif;
+
+  --font-display: 'BubbledotICG-FinePos', 'Geist Pixel Circle', monospace;
+}
+
+/* Tailwind colour names used by the app screens, on the same black-and-white look.
+   Pine = company knowledge, cobalt = web, signal = errors. */
+@theme {
+  --font-sans: 'Inter', 'Segoe UI', system-ui, sans-serif;
+  --font-display: 'BubbledotICG-FinePos', 'Geist Pixel Circle', monospace;
+
+  --color-paper: #000000;
+  --color-panel: #0e0e0f;
+  --color-ink: #ffffff;
+  --color-graphite: #8e8e8e;
+  --color-rule: #2a2a2c;
+  --color-pine: #5cc8a0;
+  --color-pine-soft: #12261f;
+  --color-cobalt: #8aa8ff;
+  --color-cobalt-soft: #151d36;
+  --color-signal: #ff7a70;
+  --color-signal-soft: #2b1412;
 }
 
 @layer base {
   html {
-    background: var(--color-paper);
-    color: var(--color-ink);
+    background: var(--bg);
+    color: var(--text);
     font-family: var(--font-sans);
     font-feature-settings: 'tnum' 1;
     -webkit-font-smoothing: antialiased;
   }
 
   :focus-visible {
-    outline: 2px solid var(--color-cobalt);
-    outline-offset: 2px;
+    outline: 2px solid #ffffff;
+    outline-offset: 3px;
   }
+}
+
+body.page-locked,
+body.menu-open {
+  overflow: hidden;
 }
 
 /* The one orchestrated motion: a route line draws itself when an answer arrives. */

@@ -1,5 +1,7 @@
 import { useState } from 'react'
-import type { Conversation } from '../types/chat'
+import { useNavigate } from 'react-router'
+import { useAuth } from '../auth/useAuth'
+import type { ConversationSummary } from '../types/chat'
 import { Logo } from './Logo'
 
 function relativeTime(ts: number): string {
@@ -12,16 +14,24 @@ function relativeTime(ts: number): string {
 }
 
 interface Props {
-  conversations: Conversation[]
+  conversations: ConversationSummary[]
   activeId: string | null
   onSelect: (id: string) => void
   onNew: () => void
   onDelete: (id: string) => void
+  busy?: boolean
 }
 
 /** Conversations sit on a vertical route line: each chat is a station, the open one is filled. */
-export function Sidebar({ conversations, activeId, onSelect, onNew, onDelete }: Props) {
+export function Sidebar({ conversations, activeId, onSelect, onNew, onDelete, busy = false }: Props) {
   const [confirmId, setConfirmId] = useState<string | null>(null)
+  const { user, signOut } = useAuth()
+  const navigate = useNavigate()
+
+  async function handleSignOut() {
+    await signOut()
+    navigate('/', { replace: true })
+  }
 
   return (
     <nav aria-label="Conversations" className="flex h-full flex-col border-r border-rule bg-panel">
@@ -33,7 +43,8 @@ export function Sidebar({ conversations, activeId, onSelect, onNew, onDelete }: 
         <button
           type="button"
           onClick={onNew}
-          className="flex w-full items-center gap-2 rounded-md bg-ink px-3 py-2.5 text-sm font-bold text-paper hover:bg-pine"
+          disabled={busy}
+          className="flex w-full items-center gap-2 rounded-full bg-ink px-4 py-2.5 text-sm font-semibold text-paper hover:bg-ink/85 disabled:opacity-50"
         >
           <svg viewBox="0 0 16 16" className="size-3.5" aria-hidden>
             <path d="M8 3v10M3 8h10" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
@@ -63,7 +74,7 @@ export function Sidebar({ conversations, activeId, onSelect, onNew, onDelete }: 
                             onDelete(c.id)
                             setConfirmId(null)
                           }}
-                          className="rounded bg-signal px-2.5 py-1 text-xs font-bold text-white"
+                          className="rounded bg-signal px-2.5 py-1 text-xs font-bold text-paper"
                         >
                           Delete
                         </button>
@@ -81,6 +92,7 @@ export function Sidebar({ conversations, activeId, onSelect, onNew, onDelete }: 
                       <button
                         type="button"
                         onClick={() => onSelect(c.id)}
+                        disabled={busy && !active}
                         aria-current={active ? 'page' : undefined}
                         className={`flex w-full items-start gap-3 rounded-md py-2 pr-8 pl-1.5 text-left ${active ? 'bg-pine-soft' : 'hover:bg-rule/40'}`}
                       >
@@ -115,7 +127,23 @@ export function Sidebar({ conversations, activeId, onSelect, onNew, onDelete }: 
         )}
       </div>
 
-      <p className="border-t border-rule px-6 py-3 text-xs text-graphite">Saved in this browser only.</p>
+      {user && (
+        <div className="flex items-center justify-between gap-3 border-t border-rule px-5 py-4">
+          <div className="min-w-0">
+            <p className="truncate text-sm font-semibold text-ink">{user.name}</p>
+            <p className="truncate text-xs text-graphite">
+              {user.role === 'ADMIN' ? 'Admin' : 'Employee'} · {user.email}
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => void handleSignOut()}
+            className="shrink-0 rounded-full bg-[#28282a] px-3.5 py-1.5 text-xs font-medium text-[#c8c8c8] hover:bg-[#323234] hover:text-white"
+          >
+            Sign out
+          </button>
+        </div>
+      )}
     </nav>
   )
 }
