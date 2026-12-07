@@ -37,7 +37,8 @@ export function Composer({ onSubmit, disabled }: Props) {
   }
 
   return (
-    <form onSubmit={send} className="rounded-lg border border-rule bg-panel p-2 focus-within:border-graphite">
+    <>
+    <form onSubmit={send} className="flex items-end gap-2 rounded-3xl border border-rule bg-panel py-2 pr-2 pl-4 focus-within:border-graphite">
       <label htmlFor="question" className="sr-only">
         Your question
       </label>
@@ -48,25 +49,32 @@ export function Composer({ onSubmit, disabled }: Props) {
         value={value}
         onChange={(e) => setValue(e.target.value)}
         onKeyDown={onKeyDown}
-        placeholder="Ask a question, for example: What is our leave policy?"
-        className="block max-h-[200px] w-full resize-none bg-transparent px-2 py-2 text-[1rem] leading-relaxed text-ink outline-none placeholder:text-graphite/80"
+        placeholder="Message Mogo"
+        className="block max-h-[200px] w-full resize-none bg-transparent py-1.5 text-[0.97rem] leading-relaxed text-ink outline-none placeholder:text-graphite/80"
         aria-invalid={tooLong}
         aria-describedby="question-help"
       />
-      <div className="flex items-center justify-between gap-3 px-2 pt-1">
-        <p id="question-help" className={`text-xs ${tooLong ? 'font-semibold text-signal' : 'text-graphite'}`}>
-          {tooLong
-            ? `Shorten your question to ${MAX_QUESTION_CHARS} characters (now ${value.length}).`
-            : 'Enter to send, Shift + Enter for a new line'}
-        </p>
-        <button
-          type="submit"
-          disabled={!canSend}
-          className="rounded-md bg-ink px-4 py-1.5 text-sm font-bold text-paper transition-colors hover:bg-pine disabled:cursor-not-allowed disabled:bg-rule disabled:text-graphite"
-        >
-          Ask
-        </button>
-      </div>
+      <p id="question-help" className="sr-only">
+        {tooLong
+          ? `Shorten your question to ${MAX_QUESTION_CHARS} characters (now ${value.length}).`
+          : 'Enter to send, Shift + Enter for a new line'}
+      </p>
+      <button
+        type="submit"
+        disabled={!canSend}
+        aria-label="Send"
+        className="grid size-9 shrink-0 place-items-center rounded-full bg-ink text-paper transition-opacity hover:opacity-85 disabled:cursor-not-allowed disabled:bg-rule disabled:text-graphite"
+      >
+        <svg viewBox="0 0 20 20" className="size-4" aria-hidden>
+          <path d="M10 15V5M5 10l5-5 5 5" stroke="currentColor" strokeWidth="2" fill="none" strokeLinecap="round" strokeLinejoin="round" />
+        </svg>
+      </button>
     </form>
+    {tooLong && (
+      <p role="alert" className="mt-2 px-4 text-xs font-medium text-signal">
+        Shorten your question to {MAX_QUESTION_CHARS} characters (now {value.length}).
+      </p>
+    )}
+    </>
   )
 }
