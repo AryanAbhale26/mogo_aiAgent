@@ -139,6 +139,7 @@ export function Sidebar({ conversations, activeId, onSelect, onNew, onDelete, bu
             <p className="truncate text-xs text-graphite">
               {user.role === 'ADMIN' ? 'Admin' : 'Employee'} · {user.email}
             </p>
+            {user.workspace_name && <p className="truncate text-xs text-graphite">{user.workspace_name}</p>}
           </div>
           <button
             type="button"

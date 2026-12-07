@@ -12,6 +12,7 @@ const SECTIONS = [
   { to: '/admin/audit', label: 'Audit logs' },
   { to: '/admin/settings', label: 'Settings' },
 ]
+const OWNER_SECTIONS = [{ to: '/admin/companies', label: 'Companies', end: false }]
 
 export function AdminLayout() {
   const { user, signOut } = useAuth()
@@ -24,8 +25,13 @@ export function AdminLayout() {
         <Logo size={24} />
         <span className="rounded-full bg-[#28282a] px-2 py-0.5 text-[11px] font-medium text-[#c8c8c8]">Admin</span>
       </div>
+      {user?.workspace_name && (
+        <p className="px-6 text-xs text-graphite">
+          Workspace · <span className="font-medium text-ink/80">{user.workspace_name}</span>
+        </p>
+      )}
       <ul className="mt-5 flex-1 space-y-0.5 px-3">
-        {SECTIONS.map((s) => (
+        {[...SECTIONS, ...(user?.is_platform_owner ? OWNER_SECTIONS : [])].map((s) => (
           <li key={s.to}>
             <NavLink
               to={s.to}
