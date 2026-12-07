@@ -6,6 +6,7 @@ import { AuthProvider } from '../../auth/AuthContext'
 import { RequireAuth } from '../../auth/RequireAuth'
 import * as adminApi from '../../services/adminApi'
 import * as api from '../../services/api'
+import * as platformApi from '../../services/platformApi'
 import type { Dashboard, DocumentDetail } from '../../types/admin'
 import type { Role, TokenResponse } from '../../types/auth'
 import { AdminLayout } from './AdminLayout'
@@ -13,14 +14,16 @@ import { DashboardPage } from './DashboardPage'
 import { DocumentDetailPage } from './DocumentDetailPage'
 import { UploadPage } from './UploadPage'
 import { UsersPage } from './UsersPage'
+import { WorkspacesPage } from './WorkspacesPage'
 
 vi.mock('../../services/api', async (importOriginal) => {
   const real = await importOriginal<typeof import('../../services/api')>()
   return { ...real, refreshSession: vi.fn(), logout: vi.fn() }
 })
 vi.mock('../../services/adminApi')
+vi.mock('../../services/platformApi')
 
-function session(role: Role): TokenResponse {
+function session(role: Role, owner = false): TokenResponse {
   return {
     access_token: 't',
     token_type: 'bearer',
@@ -36,13 +39,13 @@ function session(role: Role): TokenResponse {
       last_login_at: null,
       workspace_id: 'w1',
       workspace_name: 'Acme',
-      is_platform_owner: false,
+      is_platform_owner: owner,
     },
   }
 }
 
-function renderAdmin(path: string, role: Role = 'ADMIN') {
-  vi.mocked(api.refreshSession).mockResolvedValue(session(role))
+function renderAdmin(path: string, role: Role = 'ADMIN', owner = false) {
+  vi.mocked(api.refreshSession).mockResolvedValue(session(role, owner))
   return render(
     <MemoryRouter initialEntries={[path]}>
       <AuthProvider>
@@ -60,6 +63,7 @@ function renderAdmin(path: string, role: Role = 'ADMIN') {
             <Route path="upload" element={<UploadPage />} />
             <Route path="users" element={<UsersPage />} />
             <Route path="documents/:documentId" element={<DocumentDetailPage />} />
+            <Route path="companies" element={<WorkspacesPage />} />
           </Route>
         </Routes>
       </AuthProvider>
@@ -173,5 +177,47 @@ describe('admin panel', () => {
     await user.click(screen.getByRole('button', { name: 'Retry ingestion' }))
     expect(adminApi.retryDocument).toHaveBeenCalledWith('d9')
     expect(await screen.findByText('Retry started.')).toBeInTheDocument()
+  })
+
+  it('hides companies from admins who do not own the platform', async () => {
+    renderAdmin('/admin/companies')
+    expect(await screen.findByRole('region', { name: 'Documents' })).toBeInTheDocument() // sent back to the dashboard
+    expect(screen.getByText('Acme').parentElement).toHaveTextContent('Workspace · Acme')
+    expect(screen.queryByRole('link', { name: 'Companies' })).not.toBeInTheDocument()
+    expect(platformApi.listWorkspaces).not.toHaveBeenCalled()
+  })
+
+  it('lets the platform owner add and suspend companies', async () => {
+    const user = userEvent.setup()
+    const base = { slug: '', created_at: '2026-12-01T10:00:00Z', updated_at: '2026-12-01T10:00:00Z', user_count: 1, admin_count: 1, document_count: 0 }
+    const mine = { ...base, id: 'w1', name: 'Acme', slug: 'acme', is_active: true }
+    const globex = { ...base, id: 'w2', name: 'Globex', slug: 'globex', is_active: true }
+    vi.mocked(platformApi.listWorkspaces).mockResolvedValue([mine, globex])
+    vi.mocked(platformApi.createWorkspace).mockResolvedValue({ ...base, id: 'w3', name: 'Initech', slug: 'initech', is_active: true })
+    vi.mocked(platformApi.updateWorkspace).mockResolvedValue({ ...globex, is_active: false })
+    renderAdmin('/admin/companies', 'ADMIN', true)
+
+    expect(await screen.findByRole('link', { name: 'Companies' })).toBeInTheDocument()
+    const rows = await screen.findAllByRole('row')
+    expect(within(rows[1]).queryByRole('button', { name: 'Suspend' })).not.toBeInTheDocument() // can't suspend yourself
+
+    await user.click(within(rows[2]).getByRole('button', { name: 'Suspend' }))
+    await user.click(within(rows[2]).getByRole('button', { name: 'Suspend' })) // confirm
+    expect(platformApi.updateWorkspace).toHaveBeenCalledWith('w2', { is_active: false })
+    expect(await screen.findByText(/Globex is suspended/)).toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: 'Add company' }))
+    await user.type(screen.getByLabelText('Company name'), 'Initech')
+    await user.type(screen.getByLabelText('First admin’s name'), 'Ian')
+    await user.type(screen.getByLabelText('First admin’s email'), 'ian@initech.com')
+    await user.type(screen.getByLabelText(/Temporary password/), 'long-enough-pw')
+    await user.click(screen.getByRole('button', { name: 'Create company' }))
+    expect(platformApi.createWorkspace).toHaveBeenCalledWith({
+      name: 'Initech',
+      admin_name: 'Ian',
+      admin_email: 'ian@initech.com',
+      admin_password: 'long-enough-pw',
+    })
+    expect(await screen.findByText('Created Initech. ian@initech.com can now sign in as its admin.')).toBeInTheDocument()
   })
 })

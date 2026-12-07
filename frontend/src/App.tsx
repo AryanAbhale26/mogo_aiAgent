@@ -9,6 +9,7 @@ import { IngestionPage } from './features/admin/IngestionPage'
 import { SettingsPage } from './features/admin/SettingsPage'
 import { UploadPage } from './features/admin/UploadPage'
 import { UsersPage } from './features/admin/UsersPage'
+import { WorkspacesPage } from './features/admin/WorkspacesPage'
 import { LoginPage } from './features/auth/LoginPage'
 import { ChatPage } from './features/chat/ChatPage'
 import { LandingPage } from './features/landing/LandingPage'
@@ -48,6 +49,8 @@ export default function App() {
         <Route path="users" element={<UsersPage />} />
         <Route path="audit" element={<AuditLogsPage />} />
         <Route path="settings" element={<SettingsPage />} />
+        {/* Platform owner only; the page sends anyone else back, and the backend refuses them. */}
+        <Route path="companies" element={<WorkspacesPage />} />
       </Route>
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
