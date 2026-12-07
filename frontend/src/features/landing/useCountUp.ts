@@ -6,7 +6,7 @@ function prefersReducedMotion(): boolean {
 
 /**
  * Counts from 0 to `target` once, when the element first comes into view.
- * Ease-out cubic; duration 1500 + i*80 ms, starting 480 + i*90 ms after it is seen.
+ * Ease-out cubic; duration 800 + i*60 ms, starting 250 + i*60 ms after it is seen.
  * Everything is cancelled if the component goes away mid-count.
  */
 export function useCountUp<T extends Element>(target: number, index: number) {
@@ -18,8 +18,8 @@ export function useCountUp<T extends Element>(target: number, index: number) {
     const el = ref.current
     if (!el || !canAnimate) return
 
-    const duration = 1500 + index * 80
-    const delay = 480 + index * 90
+    const duration = 800 + index * 60
+    const delay = 250 + index * 60
     let frame = 0
     let timer = 0
 
