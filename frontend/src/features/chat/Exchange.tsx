@@ -60,8 +60,8 @@ export function Answer({ message }: { message: AssistantMessage }) {
           )}
         </div>
         {showSteps && (
-          <div className="mt-3 rounded-2xl border border-rule bg-panel px-4 pt-4 pb-3">
-            <RouteLine trace={r.trace} animate={false} />
+          <div className="mt-3 max-w-xl rounded-2xl border border-rule bg-panel px-4 py-3.5">
+            <RouteLine trace={r.trace} />
           </div>
         )}
       </div>
