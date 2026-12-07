@@ -2,7 +2,7 @@ import type { TraceStep } from '../../types/chat'
 import { type Line, toStations } from './route'
 
 const LINE_COLOR: Record<Line, string> = {
-  check: 'var(--color-graphite)',
+  check: 'var(--color-pine)', // passed checks are green, like the rest of a successful route
   company: 'var(--color-pine)',
   web: 'var(--color-cobalt)',
   direct: 'var(--color-graphite)',
