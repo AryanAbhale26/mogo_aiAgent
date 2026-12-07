@@ -17,6 +17,7 @@ Preserve all user changes. Never assume a dirty working tree is disposable.
 - Use **GitHub Flow**: `main` is the stable, protected branch. Do not create a permanent `develop` branch.
 - Never commit directly to `main`.
 - Use short-lived branches with prefixes: `feature/<name>`, `fix/<name>`, `hotfix/<name>`, `refactor/<name>`, `test/<name>`, `docs/<name>`, `chore/<name>`.
+- Keep branch names short, natural, and human-sounding (e.g., `feature/setup-backend`, `feature/gemini-client`, `fix/login-error` — avoid awkward or robotic names like `chore/backend-venv`).
 - Use Conventional Commit prefixes: `feat:`, `fix:`, `refactor:`, `test:`, `docs:`, `chore:`, `ci:`, `build:`.
 - Automatically switch to or create the right short-lived branch before making changes, and automatically commit whenever a meaningful, verified feature or milestone is completed.
 - Keep commit messages short, natural, and human-sounding (e.g., `feat: add Gemini client wrapper` rather than long robotic paragraphs).

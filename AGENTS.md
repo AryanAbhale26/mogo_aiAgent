@@ -163,7 +163,7 @@ The first priority is building the application, not DevOps. Follow this order an
 - Use Conventional Commits:
   - `feat:`, `fix:`, `refactor:`, `test:`, `docs:`, `chore:`, `ci:`, `build:`
 - **No AI/Claude attribution**: Do not add Claude (or any AI assistant) as a commit author, `Co-Authored-By:` trailer, or repository contributor in commits, PRs, or documentation.
-- **Automatic branching and short, humanized commits**: Automatically follow GitHub Flow before making changes (switch to or create the right short-lived branch, never commit to `main`). Whenever a meaningful, verified feature or milestone is completed, commit the changes automatically with a short, natural, human-sounding Conventional Commit message (avoid long or overly detailed messages). Still never push, merge, or rewrite history without explicit user approval.
+- **Automatic branching and short, humanized names & commits**: Automatically follow GitHub Flow before making changes (switch to or create the right short-lived branch, never commit to `main`). Use short, natural, human-sounding branch names that describe the real task (e.g., `feature/setup-backend`, `feature/gemini-client`, `fix/login-error` — avoid awkward or robotic names like `chore/backend-venv`). Whenever a meaningful, verified feature or milestone is completed, commit the changes automatically with a short, natural, human-sounding Conventional Commit message (avoid long or overly detailed messages). Still never push, merge, or rewrite history without explicit user approval.
 - Example:
   ```bash
   git switch main
