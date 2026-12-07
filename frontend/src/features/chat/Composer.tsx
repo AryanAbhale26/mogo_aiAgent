@@ -48,7 +48,7 @@ export function Composer({ onSubmit, disabled }: Props) {
         value={value}
         onChange={(e) => setValue(e.target.value)}
         onKeyDown={onKeyDown}
-        placeholder="Describe the problem, for example: Outlook keeps asking for my password"
+        placeholder="Ask a question, for example: What is our leave policy?"
         className="block max-h-[200px] w-full resize-none bg-transparent px-2 py-2 text-[1rem] leading-relaxed text-ink outline-none placeholder:text-graphite/80"
         aria-invalid={tooLong}
         aria-describedby="question-help"
