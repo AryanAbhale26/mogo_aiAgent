@@ -1,6 +1,8 @@
-# Enterprise IT Support Agentic RAG Copilot
+# Enterprise Agentic RAG Platform (NovaRetail Demo)
 
-An Enterprise IT Support Agentic RAG Copilot that prioritizes internal knowledge-base evidence, grades retrieval quality, retries with bounded query rewriting, falls back to Tavily web search only when internal evidence is insufficient, and produces grounded answers with source citations and PostgreSQL audit logging.
+A commercial-grade B2B SaaS website and Agentic RAG platform that companies can adopt to launch their own **personalized enterprise RAG system**—complete with **input/output guardrails**, **LLM judges**, **automated evaluations (evals)**, **tenant-isolated knowledge-base ingestion**, and **PostgreSQL audit logging**.
+
+The platform prioritizes internal knowledge-base evidence, grades retrieval quality, retries with bounded query rewriting, falls back to Tavily web search only when internal evidence is insufficient, and produces grounded answers with source citations (demonstrated with **NovaRetail Technologies Pvt. Ltd.** as the flagship enterprise tenant).
 
 ## Project Instructions & Skills
 
@@ -44,5 +46,5 @@ An Enterprise IT Support Agentic RAG Copilot that prioritizes internal knowledge
 
 This repository uses **GitHub Flow**:
 - `main` is the stable, protected branch (no permanent `develop` branch).
-- Short-lived branches use prefixes: `feature/`, `fix/`, `hotfix/`, `refactor/`, `test/`, `docs/`, `chore/`.
+- Short-lived branches use prefixes joined with `-` (no `/`): `feature-`, `fix-`, `hotfix-`, `refactor-`, `test-`, `docs-`, `chore-`.
 - Commits follow **Conventional Commits**: `feat:`, `fix:`, `refactor:`, `test:`, `docs:`, `chore:`, `ci:`, `build:`.
