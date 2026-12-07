@@ -2,7 +2,10 @@
 
 import logging
 import math
+import re
+import threading
 import time
+from collections import deque
 
 from google import genai
 from google.genai import types
@@ -14,8 +17,39 @@ from app.integrations.gemini import _is_busy
 logger = logging.getLogger(__name__)
 
 BATCH_SIZE = 50  # texts per request
-MAX_ATTEMPTS = 4  # bounded retries when Gemini is rate-limited
-BACKOFF_SECONDS = 5
+MAX_ATTEMPTS = 5  # bounded retries when Gemini is rate-limited
+DEFAULT_WAIT_SECONDS = 30
+MAX_WAIT_SECONDS = 65
+
+
+def _retry_after(exc: Exception) -> float:
+    """Gemini says how long to wait ("retry in 6.3s"); fall back to a safe default."""
+    match = re.search(r"retry in ([\d.]+)s", str(exc), re.IGNORECASE)
+    seconds = float(match.group(1)) + 1 if match else DEFAULT_WAIT_SECONDS
+    return min(seconds, MAX_WAIT_SECONDS)
+
+
+class _MinuteBudget:
+    """Keeps us under a per-minute limit. Gemini counts every text in a batch as one request."""
+
+    def __init__(self, per_minute: int):
+        self.per_minute = max(1, per_minute)
+        self._sent: deque[tuple[float, int]] = deque()
+        self._lock = threading.Lock()
+
+    def take(self, count: int) -> None:
+        while True:
+            with self._lock:
+                now = time.monotonic()
+                while self._sent and now - self._sent[0][0] >= 60:
+                    self._sent.popleft()
+                used = sum(n for _, n in self._sent)
+                if used + count <= self.per_minute or not self._sent:
+                    self._sent.append((now, count))
+                    return
+                wait = 60 - (now - self._sent[0][0]) + 0.5
+            logger.info("Pacing Gemini embeddings: waiting %.0fs to stay under the per-minute limit", wait)
+            time.sleep(wait)
 
 
 def _normalize(values: list[float]) -> list[float]:
@@ -34,13 +68,16 @@ class GeminiEmbedder:
         )
         self._model = settings.gemini_embedding_model
         self._dimensions = settings.embedding_dimensions
+        self._budget = _MinuteBudget(settings.embedding_requests_per_minute)
+        self._batch_size = min(BATCH_SIZE, self._budget.per_minute)
 
     def _embed(self, texts: list[str], task_type: str) -> list[list[float]]:
         vectors: list[list[float]] = []
         config = types.EmbedContentConfig(task_type=task_type, output_dimensionality=self._dimensions)
-        for start in range(0, len(texts), BATCH_SIZE):
-            batch = texts[start : start + BATCH_SIZE]
+        for start in range(0, len(texts), self._batch_size):
+            batch = texts[start : start + self._batch_size]
             for attempt in range(1, MAX_ATTEMPTS + 1):
+                self._budget.take(len(batch))
                 try:
                     result = self._client.models.embed_content(model=self._model, contents=batch, config=config)
                     break
@@ -49,7 +86,7 @@ class GeminiEmbedder:
                         raise
                     if attempt == MAX_ATTEMPTS:
                         raise LLMBusyError("Gemini embeddings are rate-limited. Try again in a minute.") from exc
-                    wait = BACKOFF_SECONDS * 2 ** (attempt - 1)
+                    wait = _retry_after(exc)
                     logger.warning("Gemini embeddings busy, retrying in %ss (attempt %s)", wait, attempt)
                     time.sleep(wait)
             embeddings = result.embeddings or []

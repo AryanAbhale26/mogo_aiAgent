@@ -44,6 +44,8 @@ class Settings(BaseSettings):
     # Gemini embeddings (verified: gemini-embedding-001 supports 768 output dimensions).
     gemini_embedding_model: str = "gemini-embedding-001"
     embedding_dimensions: int = 768
+    # Free tier allows 100 embedded texts per minute; stay a little under. Raise on a paid plan.
+    embedding_requests_per_minute: int = 90
 
     # Document uploads. Original files are kept on local disk (storage/ is git-ignored).
     storage_dir: Path = BACKEND_DIR / "storage" / "documents"
