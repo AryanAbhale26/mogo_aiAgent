@@ -75,7 +75,8 @@ class IngestionPipeline:
             self._set(job["_id"], doc_oid, "FAILED", error_message=message, completed_at=utcnow())
             self.db.documents.update_one({"_id": doc_oid}, {"$set": {"last_error": message}})
             audit_service.record(self.db, action="document.ingestion_failed", resource_type="document",
-                                 resource_id=str(doc_oid), metadata={"version": version_no, "error": message})
+                                 resource_id=str(doc_oid), metadata={"version": version_no, "error": message},
+                                 workspace_id=job.get("workspace_id"))
 
     def _run(self, job_oid: ObjectId, doc_oid: ObjectId, version_no: int) -> None:
         doc_id = str(doc_oid)
@@ -83,6 +84,7 @@ class IngestionPipeline:
         version = self.db.document_versions.find_one({"document_id": doc_id, "version_number": version_no})
         if document is None or version is None:
             raise IngestionFailed("The document was deleted before it could be processed.")
+        ws = document["workspace_id"]
 
         self._set(job_oid, doc_oid, "VALIDATING")
         path = Path(version["storage_path"])
@@ -113,6 +115,7 @@ class IngestionPipeline:
         for chunk, values in zip(chunks, vectors, strict=True):
             vid = vector_id(doc_id, version_no, chunk.index)
             metadata = {
+                "workspace_id": ws,
                 "document_id": doc_id,
                 "document_version": version_no,
                 "chunk_id": f"chunk-{chunk.index:05d}",
@@ -124,11 +127,12 @@ class IngestionPipeline:
                 metadata["page_number"] = chunk.page_number
             payload.append({"id": vid, "values": values, "metadata": metadata})
             records.append({
-                "document_id": doc_id, "version_id": str(version["_id"]), "version_number": version_no,
+                "workspace_id": ws, "document_id": doc_id, "version_id": str(version["_id"]),
+                "version_number": version_no,
                 "chunk_index": chunk.index, "page_number": chunk.page_number, "pinecone_vector_id": vid,
                 "metadata": {"filename": filename, "characters": len(chunk.text)},
             })
-        self.kb.upsert(payload)
+        self.kb.upsert(payload, ws)
         self.db.document_chunks.delete_many({"document_id": doc_id, "version_number": version_no})
         if records:
             self.db.document_chunks.insert_many(records)
@@ -147,10 +151,10 @@ class IngestionPipeline:
             {"$set": {"status": "INDEXED", "completed_at": now, "updated_at": now, "error_message": None}},
         )
         if previous and previous != version_no:
-            self.kb.delete_prefix(version_prefix(doc_id, previous))
+            self.kb.delete_prefix(version_prefix(doc_id, previous), ws)
             self.db.document_chunks.delete_many({"document_id": doc_id, "version_number": previous})
         audit_service.record(self.db, action="document.indexed", resource_type="document", resource_id=doc_id,
-                             metadata={"version": version_no, "chunks": len(chunks)})
+                             metadata={"version": version_no, "chunks": len(chunks)}, workspace_id=ws)
         logger.info("Indexed document=%s version=%s chunks=%s", doc_id, version_no, len(chunks))
 
 

@@ -37,9 +37,9 @@ def _set_refresh_cookie(response: Response, settings: Settings, token: str) -> N
     )
 
 
-def _token_response(settings: Settings, user: dict, access: str) -> TokenResponse:
+def _token_response(db, settings: Settings, user: dict, access: str) -> TokenResponse:
     return TokenResponse(access_token=access, expires_in=settings.jwt_access_token_expire_minutes * 60,
-                         user=user_service.to_out(user))
+                         user=user_service.to_out_with_workspace(db, user))
 
 
 @router.post("/login", response_model=TokenResponse, dependencies=[Depends(login_rate_limit)])
@@ -50,7 +50,7 @@ def login(body: LoginRequest, request: Request, response: Response, db: DB, sett
     except auth_service.AuthError as exc:
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail=exc.message) from None
     _set_refresh_cookie(response, settings, refresh)
-    return _token_response(settings, user, access)
+    return _token_response(db, settings, user, access)
 
 
 @router.post("/refresh", response_model=TokenResponse)
@@ -68,7 +68,7 @@ def refresh(
         response.delete_cookie(REFRESH_COOKIE, path="/api/auth")
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail=exc.message) from None
     _set_refresh_cookie(response, settings, new_refresh)
-    return _token_response(settings, user, access)
+    return _token_response(db, settings, user, access)
 
 
 @router.post("/logout", status_code=status.HTTP_204_NO_CONTENT)
@@ -92,5 +92,5 @@ def logout(
 
 
 @router.get("/me", response_model=UserOut)
-def me(user: CurrentUser) -> UserOut:
-    return user_service.to_out(user)
+def me(user: CurrentUser, db: DB) -> UserOut:
+    return user_service.to_out_with_workspace(db, user)

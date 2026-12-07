@@ -10,26 +10,27 @@ PROCESSING_STATES = ["UPLOADED", "VALIDATING", "PROCESSING", "EXTRACTING_TEXT", 
                      "GENERATING_EMBEDDINGS", "INDEXING", "RETRYING"]
 
 
-def build_dashboard(db: Database) -> DashboardOut:
+def build_dashboard(db: Database, workspace_id: str) -> DashboardOut:
     docs = db.documents
-    recent_docs = docs.find({}, {"original_filename": 1, "status": 1, "created_at": 1}).sort("created_at", -1).limit(5)
-    recent_activity = db.audit_logs.find({}).sort("timestamp", -1).limit(10)
+    ws = {"workspace_id": workspace_id}
+    recent_docs = docs.find(ws, {"original_filename": 1, "status": 1, "created_at": 1}).sort("created_at", -1).limit(5)
+    recent_activity = db.audit_logs.find(ws).sort("timestamp", -1).limit(10)
 
     return DashboardOut(
         documents=DocumentCounts(
-            total=docs.count_documents({"status": {"$ne": "DELETING"}}),
-            indexed=docs.count_documents({"status": "INDEXED"}),
-            processing=docs.count_documents({"status": {"$in": PROCESSING_STATES}}),
-            failed=docs.count_documents({"status": "FAILED"}),
+            total=docs.count_documents({**ws, "status": {"$ne": "DELETING"}}),
+            indexed=docs.count_documents({**ws, "status": "INDEXED"}),
+            processing=docs.count_documents({**ws, "status": {"$in": PROCESSING_STATES}}),
+            failed=docs.count_documents({**ws, "status": "FAILED"}),
         ),
         ingestion=IngestionStats(
-            succeeded=db.ingestion_jobs.count_documents({"status": "INDEXED"}),
-            failed=db.ingestion_jobs.count_documents({"status": "FAILED"}),
+            succeeded=db.ingestion_jobs.count_documents({**ws, "status": "INDEXED"}),
+            failed=db.ingestion_jobs.count_documents({**ws, "status": "FAILED"}),
         ),
-        total_users=db.users.count_documents({}),
-        total_employees=db.users.count_documents({"role": "EMPLOYEE"}),
-        total_admins=db.users.count_documents({"role": "ADMIN"}),
-        active_users=db.users.count_documents({"is_active": True}),
+        total_users=db.users.count_documents(ws),
+        total_employees=db.users.count_documents({**ws, "role": "EMPLOYEE"}),
+        total_admins=db.users.count_documents({**ws, "role": "ADMIN"}),
+        active_users=db.users.count_documents({**ws, "is_active": True}),
         recent_documents=[
             RecentDocument(id=str(d["_id"]), original_filename=d.get("original_filename", ""),
                            status=d.get("status", ""), created_at=as_utc(d["created_at"]))

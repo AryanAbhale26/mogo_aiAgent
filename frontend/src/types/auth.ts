@@ -11,6 +11,9 @@ export interface User {
   created_at: string
   updated_at: string
   last_login_at: string | null
+  workspace_id: string
+  workspace_name: string | null
+  is_platform_owner: boolean
 }
 
 export interface TokenResponse {

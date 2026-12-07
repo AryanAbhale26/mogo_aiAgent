@@ -7,7 +7,7 @@ from app.api import dependencies
 from app.core.config import Settings
 from app.database.indexes import ensure_indexes
 from app.main import create_app
-from app.services import user_service
+from app.services import user_service, workspace_service
 from app.services.chat_service import ChatService
 from app.vectorstore.pinecone_client import KnowledgeBase
 from tests.fakes import FakeEmbedder, FakeIndex, FakeLLM, FakeRetriever, FakeWeb
@@ -57,8 +57,16 @@ def client(make_client):
         yield c
 
 
-def add_user(db, email="emp@example.com", role="EMPLOYEE", name="Test User", active=True):
-    user = user_service.create_user(db, name=name, email=email, password=PASSWORD, role=role)
+def workspace(db, name="Acme"):
+    """The id of the workspace with this name (created on first use)."""
+    found = db.workspaces.find_one({"slug": workspace_service.slugify(name)})
+    return str((found or workspace_service.create(db, name))["_id"])
+
+
+def add_user(db, email="emp@example.com", role="EMPLOYEE", name="Test User", active=True, ws="Acme",
+             owner=False):
+    user = user_service.create_user(db, name=name, email=email, password=PASSWORD, role=role,
+                                    workspace_id=workspace(db, ws), is_platform_owner=owner)
     if not active:
         db.users.update_one({"_id": user["_id"]}, {"$set": {"is_active": False}})
     return user

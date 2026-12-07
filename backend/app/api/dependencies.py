@@ -12,7 +12,7 @@ from pymongo.database import Database
 
 from app.core.config import Settings, get_settings
 from app.core.security import decode_access_token
-from app.services import user_service
+from app.services import user_service, workspace_service
 from app.services.chat_service import ChatService
 from app.vectorstore.pinecone_client import KnowledgeBase
 
@@ -80,6 +80,9 @@ def get_current_user(
     user = user_service.get_by_id(db, str(payload.get("sub", "")))
     if user is None or not user["is_active"]:
         raise _UNAUTHORIZED
+    workspace = workspace_service.get(db, user.get("workspace_id"))
+    if workspace is None or not workspace["is_active"]:
+        raise _UNAUTHORIZED  # a suspended company is signed out everywhere
     return user
 
 
@@ -93,6 +96,16 @@ def require_admin(user: CurrentUser) -> dict:
 
 
 AdminUser = Annotated[dict, Depends(require_admin)]
+
+
+def require_platform_owner(user: CurrentUser) -> dict:
+    """The Mogo operator who creates and suspends customer workspaces."""
+    if not user.get("is_platform_owner"):
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Platform owner only.")
+    return user
+
+
+PlatformOwner = Annotated[dict, Depends(require_platform_owner)]
 
 
 class RateLimiter:

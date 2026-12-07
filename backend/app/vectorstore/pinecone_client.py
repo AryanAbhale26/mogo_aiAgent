@@ -1,7 +1,9 @@
 """The document knowledge base: vectors in Pinecone, permissions and status in MongoDB.
 
 Pinecone is only a search index. Before any search result reaches the agent, MongoDB
-confirms the document still exists and that the result belongs to its live version.
+confirms the document still exists, belongs to the asking user's workspace, and that the
+result comes from its live version. Each workspace also has its own Pinecone namespace,
+so one company's search never even looks at another company's vectors.
 """
 
 from collections.abc import Iterable
@@ -49,22 +51,30 @@ def _field(obj: Any, name: str) -> Any:
 class KnowledgeBase:
     embedder: Embedder
     index: VectorIndex
-    namespace: str
+    namespace: str  # prefix; each workspace gets "<prefix>-<workspace id>"
 
-    def upsert(self, vectors: list[dict]) -> None:
+    def namespace_for(self, workspace_id: str) -> str:
+        if not workspace_id:
+            raise ValueError("A workspace is required for every knowledge-base operation.")
+        return f"{self.namespace}-{workspace_id}"
+
+    def upsert(self, vectors: list[dict], workspace_id: str) -> None:
+        namespace = self.namespace_for(workspace_id)
         for start in range(0, len(vectors), UPSERT_BATCH):
-            self.index.upsert(vectors=vectors[start : start + UPSERT_BATCH], namespace=self.namespace)
+            self.index.upsert(vectors=vectors[start : start + UPSERT_BATCH], namespace=namespace)
 
-    def delete_prefix(self, prefix: str) -> None:
+    def delete_prefix(self, prefix: str, workspace_id: str) -> None:
         """Delete every vector whose id starts with prefix (a whole document or one version)."""
-        for ids in self.index.list(prefix=prefix, namespace=self.namespace):
+        namespace = self.namespace_for(workspace_id)
+        for ids in self.index.list(prefix=prefix, namespace=namespace):
             if ids:
-                self.index.delete(ids=list(ids), namespace=self.namespace)
+                self.index.delete(ids=list(ids), namespace=namespace)
 
-    def query(self, text: str, top_k: int) -> list[tuple[str, float, dict]]:
+    def query(self, text: str, top_k: int, workspace_id: str) -> list[tuple[str, float, dict]]:
         result = self.index.query(
-            vector=self.embedder.embed_query(text), top_k=top_k, namespace=self.namespace,
-            include_metadata=True, filter={"access_scope": {"$eq": ACCESS_SCOPE}},
+            vector=self.embedder.embed_query(text), top_k=top_k, namespace=self.namespace_for(workspace_id),
+            include_metadata=True,
+            filter={"access_scope": {"$eq": ACCESS_SCOPE}, "workspace_id": {"$eq": workspace_id}},
         )
         return [(_field(m, "id"), float(_field(m, "score") or 0), dict(_field(m, "metadata") or {}))
                 for m in (_field(result, "matches") or [])]
@@ -78,14 +88,16 @@ class PineconeRetriever:
         self._db = db
         self._k = top_k
 
-    def search(self, query: str) -> list[KBChunk]:
-        matches = self._kb.query(query, top_k=self._k * 3)  # extra, in case some are filtered out
+    def search(self, query: str, workspace_id: str) -> list[KBChunk]:
+        if not workspace_id:
+            return []  # never search without knowing whose documents to use
+        matches = self._kb.query(query, top_k=self._k * 3, workspace_id=workspace_id)  # extra, some get filtered
         doc_ids = {m["document_id"] for _, _, m in matches if ObjectId.is_valid(str(m.get("document_id", "")))}
         live = {
             str(d["_id"]): d
             for d in self._db.documents.find(
-                {"_id": {"$in": [ObjectId(i) for i in doc_ids]}, "status": {"$ne": "DELETING"},
-                 "indexed_version": {"$ne": None}},
+                {"_id": {"$in": [ObjectId(i) for i in doc_ids]}, "workspace_id": workspace_id,
+                 "status": {"$ne": "DELETING"}, "indexed_version": {"$ne": None}},
                 {"indexed_version": 1, "original_filename": 1},
             )
         }

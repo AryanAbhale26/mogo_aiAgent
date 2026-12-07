@@ -6,7 +6,7 @@ from pathlib import Path
 from app.agents.models import LLMBusyError
 from app.ingestion.pipeline import recover_interrupted_jobs
 from app.vectorstore.pinecone_client import PineconeRetriever
-from tests.conftest import add_user, login
+from tests.conftest import add_user, login, workspace
 
 VPN_TEXT = ("VPN troubleshooting guide. If the VPN connects but internal sites do not load, "
             "flush the DNS cache and reconnect the VPN. ") * 6
@@ -95,18 +95,20 @@ def test_search_only_returns_live_documents(client, db, knowledge_base):
     headers = admin_headers(client, db)
     doc_id = upload(client, headers, ("vpn-guide.txt", VPN_TEXT.encode())).json()[0]["document"]["id"]
     retriever = PineconeRetriever(knowledge_base, db, top_k=2)
+    ws = workspace(db)
+    namespace = f"documents-{ws}"
 
-    found = retriever.search("vpn dns")
+    found = retriever.search("vpn dns", ws)
     assert found and found[0].source == "vpn-guide.txt" and "VPN" in found[0].content
 
     # A stray vector for a version that isn't live must never reach the agent.
-    stray = knowledge_base.index.vectors["documents"][f"{doc_id}-v1-c00000"] | {"id": f"{doc_id}-v9-c00000"}
+    stray = knowledge_base.index.vectors[namespace][f"{doc_id}-v1-c00000"] | {"id": f"{doc_id}-v9-c00000"}
     stray = {**stray, "metadata": {**stray["metadata"], "document_version": 9, "text": "stale"}}
-    knowledge_base.index.upsert([stray], "documents")
-    assert all(c.content != "stale" for c in retriever.search("vpn"))
+    knowledge_base.index.upsert([stray], namespace)
+    assert all(c.content != "stale" for c in retriever.search("vpn", ws))
 
     assert client.delete(f"/api/admin/documents/{doc_id}", headers=headers).status_code == 204
-    assert retriever.search("vpn dns") == []
+    assert retriever.search("vpn dns", ws) == []
 
 
 def test_replace_switches_to_the_new_version(client, db, knowledge_base):
