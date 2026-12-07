@@ -1,3 +1,4 @@
+from datetime import datetime
 from typing import Literal
 
 from pydantic import BaseModel, Field
@@ -6,6 +7,7 @@ from pydantic import BaseModel, Field
 class ChatRequest(BaseModel):
     # Hard upper bound; the input guard applies the configured (smaller) limit.
     question: str = Field(min_length=1, max_length=8000)
+    session_id: str | None = None  # omit to start a new conversation
 
 
 class Citation(BaseModel):
@@ -34,3 +36,34 @@ class ChatResponse(BaseModel):
     grounded: Literal["grounded", "not_grounded"] | None = None
     rewrites: int = 0
     latency_ms: int
+
+
+class ChatTurnResponse(ChatResponse):
+    """Answer plus where it was saved."""
+
+    session_id: str
+    user_message_id: str
+    assistant_message_id: str
+
+
+class SessionOut(BaseModel):
+    id: str
+    title: str
+    created_at: datetime
+    updated_at: datetime
+
+
+class StoredMessage(BaseModel):
+    id: str
+    role: Literal["user", "assistant"]
+    content: str
+    citations: list[Citation] = []
+    trace: list[TraceStepOut] = []
+    source_used: SourceUsed | None = None
+    grounded: Literal["grounded", "not_grounded"] | None = None
+    latency_ms: int | None = None
+    created_at: datetime
+
+
+class SessionDetail(SessionOut):
+    messages: list[StoredMessage]
