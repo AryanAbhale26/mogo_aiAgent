@@ -5,8 +5,7 @@ import { newId, useConversations } from '../../hooks/useConversations'
 import { ApiError, askQuestion } from '../../services/api'
 import { Composer } from './Composer'
 import { EmptyState } from './EmptyState'
-import { Answer, Question } from './Exchange'
-import { PendingRoute } from './RouteLine'
+import { Answer, Question, Thinking } from './Exchange'
 
 interface Pending {
   conversationId: string | null // null = a brand-new conversation
@@ -27,7 +26,6 @@ export function ChatPage() {
   const [failure, setFailure] = useState<Failure | null>(null)
   const [now, setNow] = useState(() => Date.now())
   const [menuOpen, setMenuOpen] = useState(false)
-  const [freshId, setFreshId] = useState<string | null>(null) // only the newest answer animates
   const abortRef = useRef<AbortController | null>(null)
   const endRef = useRef<HTMLDivElement>(null)
 
@@ -51,7 +49,6 @@ export function ChatPage() {
       // Only show the answer if the user is still looking at the conversation it belongs to.
       if (activeRef.current === conversationId) {
         if (conversationId === null) setActive(res.session_id)
-        setFreshId(res.assistant_message_id)
         append({ id: res.assistant_message_id, role: 'assistant', createdAt: Date.now(), response: res })
       }
       void reload()
@@ -133,7 +130,7 @@ export function ChatPage() {
             {messages.length === 0 && !showPending && !loading && !activeId ? (
               <EmptyState onPick={ask} disabled={!!pending} />
             ) : (
-              <div className="space-y-10">
+              <div className="space-y-8">
                 {loading && (
                   <p role="status" className="text-sm text-graphite">
                     Loading conversation…
@@ -141,33 +138,22 @@ export function ChatPage() {
                 )}
                 {messages.map((m) =>
                   m.role === 'user' ? (
-                    <div key={m.id} className="border-t border-rule pt-8 first:border-t-0 first:pt-0">
-                      <Question text={m.content} />
-                    </div>
+                    <Question key={m.id} text={m.content} />
                   ) : (
-                    <div key={m.id} className="-mt-6">
-                      <Answer message={m} animate={m.id === freshId} />
-                    </div>
+                    <Answer key={m.id} message={m} />
                   ),
                 )}
 
-                {showPending && (
-                  <div className="-mt-6 flex items-end justify-between gap-4 pt-4">
-                    <PendingRoute seconds={seconds} />
-                    <button type="button" onClick={cancel} className="text-sm font-semibold text-graphite underline underline-offset-2 hover:text-ink">
-                      Stop
-                    </button>
-                  </div>
-                )}
+                {showPending && <Thinking seconds={seconds} onStop={cancel} />}
 
                 {showFailure && (
-                  <div role="alert" className="-mt-6 rounded-md border-l-4 border-signal bg-signal-soft px-4 py-3">
+                  <div role="alert" className="ml-11 rounded-2xl bg-signal-soft px-4 py-3">
                     <p className="text-sm font-semibold text-signal">{failure.message}</p>
                     <button
                       type="button"
                       onClick={() => void run(failure.conversationId, failure.question)}
                       disabled={!!pending}
-                      className="mt-2 rounded bg-ink px-3 py-1 text-xs font-bold text-paper hover:bg-pine disabled:opacity-50"
+                      className="mt-2 rounded-full bg-ink px-3 py-1 text-xs font-semibold text-paper hover:opacity-85 disabled:opacity-50"
                     >
                       Try again
                     </button>
@@ -184,9 +170,12 @@ export function ChatPage() {
           </div>
         </main>
 
-        <div className="border-t border-rule bg-paper px-5 py-4 sm:px-8">
+        <div className="bg-paper px-5 pt-2 pb-4 sm:px-8">
           <div className="mx-auto max-w-3xl">
             <Composer onSubmit={ask} disabled={!!pending} />
+            <p className="mt-2 text-center text-[0.7rem] text-graphite">
+              Mogo answers from your company documents and can make mistakes. Check the sources.
+            </p>
           </div>
         </div>
       </div>

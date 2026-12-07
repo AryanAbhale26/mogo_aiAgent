@@ -4,7 +4,7 @@ import { CITE_PREFIX, linkCitations } from './citations'
 
 export function AnswerBody({ answer, citations, messageId }: { answer: string; citations: Citation[]; messageId: string }) {
   return (
-    <div className="answer-prose max-w-[68ch] text-[1.02rem] leading-relaxed text-ink">
+    <div className="answer-prose text-[0.97rem] leading-relaxed text-ink">
       {/* react-markdown escapes raw HTML by default, so model output cannot inject markup. */}
       <ReactMarkdown
         components={{
@@ -15,7 +15,7 @@ export function AnswerBody({ answer, citations, messageId }: { answer: string; c
                 <a
                   href={href}
                   aria-label={`Source ${id}`}
-                  className="mx-0.5 inline-flex min-w-[1.3rem] -translate-y-px items-center justify-center rounded-[4px] bg-ink px-1 align-middle text-[0.7rem] leading-[1.15rem] font-bold text-paper no-underline hover:bg-cobalt"
+                  className="mx-0.5 inline-flex min-w-[1.3rem] -translate-y-px items-center justify-center rounded-full bg-[#2a2a2c] px-1 align-middle text-[0.68rem] leading-[1.15rem] font-semibold text-ink no-underline hover:bg-ink hover:text-paper"
                 >
                   {id}
                 </a>

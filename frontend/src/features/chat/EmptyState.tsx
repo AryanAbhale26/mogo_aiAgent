@@ -1,55 +1,36 @@
-import type { TraceStep } from '../../types/chat'
-import { RouteLine } from './RouteLine'
+import { useAuth } from '../../auth/useAuth'
 
-const EXAMPLES = [
+const SUGGESTIONS = [
   'How do I reset my company password?',
   'What is our leave policy?',
+  'How do I connect to the VPN?',
   'Summarise the steps for onboarding a new hire',
 ]
 
-// A typical route, shown only to explain how Mogo answers. Real answers draw their own.
-const EXAMPLE_ROUTE: TraceStep[] = [
-  { node: 'input_guard', outcome: 'ok', detail: '' },
-  { node: 'retrieve_kb', outcome: 'Searched first', detail: '' },
-  { node: 'grade_kb', outcome: 'weak', detail: 'Only then the web' },
-  { node: 'search_web', outcome: 'If needed', detail: '' },
-  { node: 'fact_check', outcome: 'grounded', detail: '' },
-]
-
 export function EmptyState({ onPick, disabled }: { onPick: (q: string) => void; disabled: boolean }) {
+  const { user } = useAuth()
+  const firstName = user?.name.split(' ')[0]
+
   return (
-    <div className="pt-[9vh]">
-      <h1 className="max-w-[14ch] font-display text-[2.6rem] leading-[1.02] font-bold tracking-[-0.03em] text-ink sm:text-[3.6rem]">
-        Ask Mogo anything.
+    <div className="flex min-h-[55vh] flex-col items-center justify-center text-center">
+      <h1 className="font-display text-3xl leading-tight tracking-[-0.03em] text-ink sm:text-4xl">
+        {firstName ? `Hi ${firstName}, how can I help?` : 'How can I help?'}
       </h1>
-      <p className="mt-5 max-w-[52ch] text-lg leading-relaxed text-graphite">
-        Mogo answers from your company's own documents first and the web only when it has to. Every answer shows the route it took and
-        the sources behind it.
+      <p className="mt-3 max-w-[46ch] text-sm text-graphite">
+        Ask anything about your company. Answers come from your documents, with sources.
       </p>
-
-      <figure className="mt-10 max-w-[60ch] rounded-lg border border-rule bg-panel px-5 pt-5 pb-4">
-        <RouteLine trace={EXAMPLE_ROUTE} />
-        <figcaption className="mt-3 text-xs text-graphite">
-          How an answer travels. Green is company knowledge, blue is the web.
-        </figcaption>
-      </figure>
-
-      <div className="mt-10 max-w-[60ch]">
-        <h2 className="text-sm font-bold text-ink">Try asking</h2>
-        <ul className="mt-3 divide-y divide-rule border-y border-rule">
-          {EXAMPLES.map((q) => (
-            <li key={q}>
-              <button
-                type="button"
-                disabled={disabled}
-                onClick={() => onPick(q)}
-                className="w-full px-1 py-3 text-left text-[0.98rem] text-ink hover:text-pine disabled:opacity-50"
-              >
-                {q}
-              </button>
-            </li>
-          ))}
-        </ul>
+      <div className="mt-8 grid w-full max-w-2xl gap-2 sm:grid-cols-2">
+        {SUGGESTIONS.map((q) => (
+          <button
+            key={q}
+            type="button"
+            disabled={disabled}
+            onClick={() => onPick(q)}
+            className="rounded-2xl border border-rule bg-panel px-4 py-3 text-left text-sm text-ink/85 transition-colors hover:border-graphite hover:text-ink disabled:opacity-50"
+          >
+            {q}
+          </button>
+        ))}
       </div>
     </div>
   )

@@ -54,18 +54,3 @@ export function RouteLine({ trace, animate = true }: { trace: TraceStep[]; anima
     </div>
   )
 }
-
-/** Shown while waiting: a single marker travels along an empty line. */
-export function PendingRoute({ seconds }: { seconds: number }) {
-  return (
-    <div role="status" aria-live="polite" className="max-w-sm">
-      <div className="relative h-4">
-        <span className="absolute top-1/2 h-[3px] w-full -translate-y-1/2 bg-rule" />
-        <span className="route-travel absolute top-0.5 size-3 rounded-full bg-pine" />
-      </div>
-      <p className="mt-2 text-sm text-graphite">
-        Checking company docs, then the web if needed. {seconds > 0 && <span>{seconds} s</span>}
-      </p>
-    </div>
-  )
-}
