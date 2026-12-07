@@ -7,6 +7,7 @@
 - **Simple, jargon-free explanations**: Whenever you do any task, explain what you did, why, and how it works in simple, everyday words without unnecessary jargon so it is easy to understand. If a technical term is needed, explain it plainly.
 - **No Claude/AI author or contributor**: Never add Claude (or any AI assistant) as a commit author, `Co-Authored-By:` trailer, or contributor in commits, PRs, or repository metadata.
 - **Automatic GitHub Flow & short humanized commits**: Always follow the GitHub Flow branching strategy automatically—create or switch to a short-lived branch (`feature/`, `fix/`, etc.) before making changes, never commit directly to `main`, and automatically commit whenever a meaningful feature or verified milestone is complete using a short, natural, human-sounding Conventional Commit message (not overly long or robotic). Never push or merge without explicit user approval.
+- **Humanized branch names**: Branch names must look like a real developer typed them—short, lowercase, 1–3 words after the prefix, verb-first when natural (e.g. `chore/setup-venv`, `feature/add-chat`, `fix/login-bug`). Avoid long, generic, or robotic names.
 
 ## Claude Code behavior
 
