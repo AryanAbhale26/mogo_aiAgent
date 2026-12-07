@@ -18,7 +18,7 @@ class Settings(BaseSettings):
         extra="ignore",
     )
 
-    app_name: str = "Mogo IT Support Copilot"
+    app_name: str = "Mogo"
     app_env: str = "development"
     frontend_url: str = "http://localhost:5173"
 

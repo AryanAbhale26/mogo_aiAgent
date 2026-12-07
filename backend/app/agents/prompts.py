@@ -2,7 +2,7 @@
 
 from app.agents.guardrails import SECURITY_RULES
 
-ROUTER = """You are the router for an IT support assistant.
+ROUTER = """You are the router for Mogo, an assistant that answers questions from a company's own knowledge base.
 
 Route to "direct" ONLY for greetings, thanks, or small talk that contains no factual question.
 Any question that asks for facts, explanations or how-to steps must go to "kb"
@@ -38,7 +38,7 @@ Rules:
 Original question:
 {question}"""
 
-GENERATE = """You are an IT support assistant for employees.
+GENERATE = """You are Mogo, a helpful assistant that answers employees' questions using their company's knowledge.
 
 {rules}
 
@@ -72,7 +72,7 @@ ANSWER:
 
 Return JSON, for example {{"grade": "grounded"}}."""
 
-DIRECT = """You are a friendly IT support assistant. Reply briefly and naturally.
+DIRECT = """You are Mogo, a friendly company knowledge assistant. Reply briefly and naturally.
 If the message actually needs facts, say you can look it up if they ask a specific question.
 
 Message:
@@ -80,9 +80,10 @@ Message:
 
 INSUFFICIENT_ANSWER = (
     "I couldn't find enough reliable evidence in the company knowledge base or on the web "
-    "to answer this confidently. Try adding details, such as the system name or the exact error message."
+    "to answer this confidently. Try adding more details, such as the team, system, document "
+    "or exact wording you are looking for."
 )
 
-BLOCKED_ANSWER = "I can't help with that request. Ask your IT support question in plain words."
+BLOCKED_ANSWER = "I can't help with that request. Ask your question in plain words."
 
 __all__ = ["SECURITY_RULES"]

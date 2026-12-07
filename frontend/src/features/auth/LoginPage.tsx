@@ -48,7 +48,7 @@ export function LoginPage() {
           Sign In
         </h1>
         <p className="hero-desc anim" style={delay('0.2s')}>
-          Use the account your IT administrator gave you.
+          Use the account your company administrator gave you.
         </p>
 
         <form onSubmit={submit} className="anim mt-8 grid w-full max-w-sm gap-4" style={delay('0.3s')} noValidate>

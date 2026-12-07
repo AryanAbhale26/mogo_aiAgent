@@ -2,9 +2,9 @@ import type { TraceStep } from '../../types/chat'
 import { RouteLine } from './RouteLine'
 
 const EXAMPLES = [
-  'My VPN connects but no internal sites load',
   'How do I reset my company password?',
-  'Outlook keeps asking for my password',
+  'What is our leave policy?',
+  'Summarise the steps for onboarding a new hire',
 ]
 
 // A typical route, shown only to explain how Mogo answers. Real answers draw their own.
@@ -20,10 +20,10 @@ export function EmptyState({ onPick, disabled }: { onPick: (q: string) => void; 
   return (
     <div className="pt-[9vh]">
       <h1 className="max-w-[14ch] font-display text-[2.6rem] leading-[1.02] font-bold tracking-[-0.03em] text-ink sm:text-[3.6rem]">
-        Ask Mogo what's broken.
+        Ask Mogo anything.
       </h1>
       <p className="mt-5 max-w-[52ch] text-lg leading-relaxed text-graphite">
-        Mogo checks company docs first and the web only when it has to. Every answer shows the route it took and
+        Mogo answers from your company's own documents first and the web only when it has to. Every answer shows the route it took and
         the sources behind it.
       </p>
 

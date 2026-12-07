@@ -41,24 +41,24 @@ function PublicPage({ title, lead, points }: { title: string; lead: string; poin
 export function ProductPage() {
   return (
     <PublicPage
-      title="Mogo Copilot"
-      lead="An IT support assistant that answers from your company's own knowledge first and shows where every answer came from."
+      title="Your Company's Own AI"
+      lead="Mogo is a private AI assistant that learns from your company's documents and answers your team's questions with sources they can check."
       points={[
         {
-          title: 'Company knowledge first',
-          text: 'Mogo searches the internal knowledge base, grades what it finds and retries with a better search before giving up.',
+          title: 'Answers from your knowledge, not guesses',
+          text: 'Mogo searches your own knowledge base first, grades what it finds and searches again with a better query before it answers.',
         },
         {
-          title: 'The web only when needed',
-          text: 'If the company documents are not enough, Mogo searches the web, with private details removed from the search.',
+          title: 'Every answer shows its sources',
+          text: 'Each reply is fact-checked against the evidence and lists the exact documents or pages it came from.',
         },
         {
-          title: 'Fact-checked, with sources',
-          text: 'Every answer is checked against its evidence and lists the documents or pages it used.',
+          title: 'The web only as a backup',
+          text: 'When your documents do not cover a question, Mogo can search the web, with private details removed first, and says so clearly.',
         },
         {
-          title: 'Two roles',
-          text: 'Employees ask questions and keep their chat history. Admins also manage accounts and review the audit log.',
+          title: 'Built for teams',
+          text: 'Admins create accounts and choose who is an admin or an employee. Chat history is private to each person and every sign-in and change is recorded in an audit log.',
         },
       ]}
     />
@@ -68,20 +68,24 @@ export function ProductPage() {
 export function CaseStudiesPage() {
   return (
     <PublicPage
-      title="Common Fixes"
-      lead="Typical problems employees bring to Mogo, and how it finds the answer."
+      title="One Assistant, Any Team"
+      lead="Give Mogo your documents and it becomes an expert on your business. A few ways companies use it."
       points={[
         {
-          title: 'VPN connects, but internal sites will not load',
-          text: 'Mogo looks for the network troubleshooting guide in the knowledge base and walks through the steps it contains.',
+          title: 'IT help desk',
+          text: 'Employees fix VPN, password and email problems themselves using your own troubleshooting guides.',
         },
         {
-          title: 'Resetting a company password',
-          text: 'Answered from internal policy documents, with a link back to the exact source.',
+          title: 'HR and policies',
+          text: 'Instant, cited answers about leave, benefits, expenses and the employee handbook.',
         },
         {
-          title: 'Outlook keeps asking for a password',
-          text: 'If internal documents do not cover it, Mogo falls back to vendor guidance on the web and labels it as such.',
+          title: 'Customer support',
+          text: 'Agents find the right answer in product manuals and past solutions in seconds instead of searching folders.',
+        },
+        {
+          title: 'Onboarding and training',
+          text: 'New hires ask questions about processes and tools at any hour instead of waiting for a colleague.',
         },
       ]}
     />
@@ -91,16 +95,24 @@ export function CaseStudiesPage() {
 export function ContactPage() {
   return (
     <PublicPage
-      title="Get Access"
-      lead="Mogo accounts are created by your company's IT administrators. There is no public sign-up."
+      title="Bring Mogo To Your Team"
+      lead="Every company gets its own private Mogo, set up around its documents and its people."
       points={[
         {
-          title: 'New to Mogo?',
-          text: 'Ask your IT administrator to create an account for you. You will get an email address and password to sign in with.',
+          title: '1. Set up your workspace',
+          text: 'Your company gets its own Mogo with a first admin account.',
         },
         {
-          title: 'Account deactivated?',
-          text: 'Only an administrator can turn an account back on. Contact your IT team.',
+          title: '2. Add your knowledge',
+          text: 'Your documents go into your private knowledge base, so answers come from your own content.',
+        },
+        {
+          title: '3. Invite your team',
+          text: 'Admins create employee accounts. There is no public sign-up, so only people you add can get in.',
+        },
+        {
+          title: 'Already a customer?',
+          text: 'Sign in with the account your company administrator gave you.',
         },
       ]}
     />
