@@ -159,7 +159,7 @@ The first priority is building the application, not DevOps. Follow this order an
 
 - Use **GitHub Flow**: `main` is the stable, protected branch. Do not create a permanent `develop` branch.
 - Never commit directly to `main`. Create short-lived branches with these prefixes, joined with `-` (never `/`), e.g. `feature-setup-backend`:
-  - `feature/`, `fix/`, `hotfix/`, `refactor/`, `test/`, `docs/`, `chore/`
+  - `feature-`, `fix-`, `hotfix-`, `refactor-`, `test-`, `docs-`, `chore-`
 - Use Conventional Commits:
   - `feat:`, `fix:`, `refactor:`, `test:`, `docs:`, `chore:`, `ci:`, `build:`
 - **No AI/Claude attribution**: Do not add Claude (or any AI assistant) as a commit author, `Co-Authored-By:` trailer, or repository contributor in commits, PRs, or documentation.
