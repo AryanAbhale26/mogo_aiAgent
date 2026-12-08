@@ -17,6 +17,8 @@ def ensure_indexes(db: Database) -> None:
     db.refresh_tokens.create_index([("user_id", ASCENDING)], name="user")
 
     db.chat_sessions.create_index([("user_id", ASCENDING), ("updated_at", DESCENDING)], name="user_recent")
+    db.chat_sessions.create_index([("user_id", ASCENDING), ("workspace_id", ASCENDING), ("updated_at", DESCENDING)],
+                                  name="user_workspace_recent")
     db.chat_messages.create_index([("session_id", ASCENDING), ("created_at", ASCENDING)], name="session_order")
 
     db.audit_logs.create_index([("timestamp", DESCENDING)], name="recent")

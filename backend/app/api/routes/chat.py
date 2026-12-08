@@ -26,7 +26,7 @@ def chat(
 ) -> ChatTurnResponse:
     user_id = str(user["_id"])
     try:
-        session_id = history.start_or_continue(db, user_id, body.session_id, body.question)
+        session_id = history.start_or_continue(db, user_id, user["workspace_id"], body.session_id, body.question)
     except history.SessionNotFound:
         raise NOT_FOUND from None
     user_message_id = history.add_user_message(db, user_id, session_id, body.question)
@@ -53,19 +53,19 @@ def chat(
 @router.get("/sessions", response_model=Page[SessionOut])
 def list_sessions(db: DB, user: CompanyUser, page: Annotated[int, Query(ge=1)] = 1,
                   page_size: Annotated[int, Query(ge=1, le=100)] = 30) -> Page[SessionOut]:
-    items, total = history.list_sessions(db, str(user["_id"]), page=page, page_size=page_size)
+    items, total = history.list_sessions(db, str(user["_id"]), user["workspace_id"], page=page, page_size=page_size)
     return Page(items=items, total=total, page=page, page_size=page_size)
 
 
 @router.post("/sessions", response_model=SessionOut, status_code=status.HTTP_201_CREATED)
 def create_session(db: DB, user: CompanyUser) -> SessionOut:
-    return history.create_session(db, str(user["_id"]))
+    return history.create_session(db, str(user["_id"]), user["workspace_id"])
 
 
 @router.get("/sessions/{session_id}", response_model=SessionDetail)
 def get_session(session_id: str, db: DB, user: CompanyUser) -> SessionDetail:
     try:
-        return history.get_session(db, str(user["_id"]), session_id)
+        return history.get_session(db, str(user["_id"]), user["workspace_id"], session_id)
     except history.SessionNotFound:
         raise NOT_FOUND from None
 
@@ -73,6 +73,6 @@ def get_session(session_id: str, db: DB, user: CompanyUser) -> SessionDetail:
 @router.delete("/sessions/{session_id}", status_code=status.HTTP_204_NO_CONTENT)
 def delete_session(session_id: str, db: DB, user: CompanyUser) -> None:
     try:
-        history.delete_session(db, str(user["_id"]), session_id)
+        history.delete_session(db, str(user["_id"]), user["workspace_id"], session_id)
     except history.SessionNotFound:
         raise NOT_FOUND from None

@@ -112,3 +112,15 @@ def migrate_platform_owner(db: Database) -> int:
                                                    "$unset": {"is_platform_owner": ""}})
         db.refresh_tokens.delete_many({"user_id": str(user["_id"])})  # sign in again with the new role
     return len(owners)
+
+
+def migrate_chat_sessions(db: Database) -> int:
+    """Conversations started before they were tied to a company take their owner's company."""
+    moved = 0
+    for session in db.chat_sessions.find({"workspace_id": {"$exists": False}}, {"user_id": 1}):
+        user = db.users.find_one({"_id": ObjectId(session["user_id"])}, {"workspace_id": 1}) if ObjectId.is_valid(
+            session["user_id"]) else None
+        db.chat_sessions.update_one({"_id": session["_id"]},
+                                    {"$set": {"workspace_id": (user or {}).get("workspace_id")}})
+        moved += 1
+    return moved

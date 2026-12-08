@@ -25,7 +25,7 @@ interface Props {
 /** Conversations sit on a vertical route line: each chat is a station, the open one is filled. */
 export function Sidebar({ conversations, activeId, onSelect, onNew, onDelete, busy = false }: Props) {
   const [confirmId, setConfirmId] = useState<string | null>(null)
-  const { user, signOut } = useAuth()
+  const { user, company, signOut } = useAuth()
   const navigate = useNavigate()
 
   async function handleSignOut() {
@@ -127,7 +127,7 @@ export function Sidebar({ conversations, activeId, onSelect, onNew, onDelete, bu
         )}
       </div>
 
-      {user?.role === 'ADMIN' && (
+      {(user?.role === 'ADMIN' || user?.role === 'SUPERADMIN') && (
         <Link to="/admin" className="mx-4 mb-3 block rounded-full border border-rule px-4 py-2 text-center text-sm text-ink/80 hover:bg-white/5 hover:text-ink">
           Admin panel →
         </Link>
@@ -137,9 +137,11 @@ export function Sidebar({ conversations, activeId, onSelect, onNew, onDelete, bu
           <div className="min-w-0">
             <p className="truncate text-sm font-semibold text-ink">{user.name}</p>
             <p className="truncate text-xs text-graphite">
-              {user.role === 'ADMIN' ? 'Admin' : 'Employee'} · {user.email}
+              {user.role === 'SUPERADMIN' ? 'Super admin' : user.role === 'ADMIN' ? 'Admin' : 'Employee'} · {user.email}
             </p>
-            {user.workspace_name && <p className="truncate text-xs text-graphite">{user.workspace_name}</p>}
+            {(company?.name ?? user.workspace_name) && (
+              <p className="truncate text-xs text-graphite">{company?.name ?? user.workspace_name}</p>
+            )}
           </div>
           <button
             type="button"

@@ -1,59 +1,45 @@
-import { useState, type FormEvent } from "react";
-import { Fragment, useCallback } from "react";
-import {
-  addAdmin,
-  createWorkspace,
-  listAdmins,
-  listWorkspaces,
-  updateWorkspace,
-} from "../../services/platformApi";
-import type { NewWorkspace, Workspace } from "../../types/platform";
-import { Notice, PageHeader } from "../admin/ui";
-import { errorText, formatDate, useResource } from "../admin/utils";
+import { Fragment, useCallback, useState, type FormEvent } from 'react'
+import { useNavigate } from 'react-router'
+import { useAuth } from '../../auth/useAuth'
+import { addAdmin, createWorkspace, listAdmins, listWorkspaces, updateWorkspace } from '../../services/platformApi'
+import type { NewWorkspace, Workspace } from '../../types/platform'
+import { Notice, PageHeader } from '../admin/ui'
+import { errorText, formatDate, useResource } from '../admin/utils'
 
 const EMPTY: NewWorkspace = {
-  name: "",
-  admin_name: "",
-  admin_email: "",
-  admin_password: "",
-};
+  name: '',
+  admin_name: '',
+  admin_email: '',
+  admin_password: '',
+}
 
-function CreateWorkspaceForm({
-  onCreated,
-}: {
-  onCreated: (ws: Workspace, adminEmail: string) => void;
-}) {
-  const [form, setForm] = useState(EMPTY);
-  const [error, setError] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
+function CreateWorkspaceForm({ onCreated }: { onCreated: (ws: Workspace, adminEmail: string) => void }) {
+  const [form, setForm] = useState(EMPTY)
+  const [error, setError] = useState<string | null>(null)
+  const [busy, setBusy] = useState(false)
 
   async function submit(e: FormEvent) {
-    e.preventDefault();
-    setBusy(true);
-    setError(null);
+    e.preventDefault()
+    setBusy(true)
+    setError(null)
     try {
       const body = {
         ...form,
         name: form.name.trim(),
         admin_name: form.admin_name.trim(),
         admin_email: form.admin_email.trim(),
-      };
-      const ws = await createWorkspace(body);
-      setForm(EMPTY);
-      onCreated(ws, body.admin_email);
+      }
+      const ws = await createWorkspace(body)
+      setForm(EMPTY)
+      onCreated(ws, body.admin_email)
     } catch (err) {
-      setError(errorText(err));
+      setError(errorText(err))
     } finally {
-      setBusy(false);
+      setBusy(false)
     }
   }
 
-  const field = (
-    key: keyof NewWorkspace,
-    label: string,
-    type = "text",
-    extra = {},
-  ) => (
+  const field = (key: keyof NewWorkspace, label: string, type = 'text', extra = {}) => (
     <label className="grid gap-1 text-xs text-graphite">
       {label}
       <input
@@ -65,33 +51,25 @@ function CreateWorkspaceForm({
         {...extra}
       />
     </label>
-  );
+  )
 
   return (
-    <form
-      onSubmit={submit}
-      className="mb-6 rounded-2xl border border-rule bg-panel p-5"
-    >
+    <form onSubmit={submit} className="mb-6 rounded-2xl border border-rule bg-panel p-5">
       <h2 className="text-sm font-semibold">Add a company</h2>
       <p className="mt-1 text-xs text-graphite">
-        The company gets its own private workspace: its own documents, users,
-        chats and audit log. Its first admin can then add everyone else.
+        The company gets its own private workspace: its own documents, users, chats and audit log. Its first admin can
+        then add everyone else.
       </p>
       <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        {field("name", "Company name", "text", { maxLength: 80 })}
-        {field("admin_name", "First admin’s name")}
-        {field("admin_email", "First admin’s email", "email", {
-          autoComplete: "off",
+        {field('name', 'Company name', 'text', { maxLength: 80 })}
+        {field('admin_name', 'First admin’s name')}
+        {field('admin_email', 'First admin’s email', 'email', {
+          autoComplete: 'off',
         })}
-        {field(
-          "admin_password",
-          "Temporary password (10+ characters)",
-          "password",
-          {
-            minLength: 10,
-            autoComplete: "new-password",
-          },
-        )}
+        {field('admin_password', 'Temporary password (10+ characters)', 'password', {
+          minLength: 10,
+          autoComplete: 'new-password',
+        })}
       </div>
       {error && (
         <div className="mt-3">
@@ -99,47 +77,32 @@ function CreateWorkspaceForm({
         </div>
       )}
       <div className="mt-4 flex justify-end">
-        <button
-          type="submit"
-          className="btn-primary"
-          disabled={busy || form.admin_password.length < 10}
-        >
-          {busy ? "Creating…" : "Create company"}
+        <button type="submit" className="btn-primary" disabled={busy || form.admin_password.length < 10}>
+          {busy ? 'Creating…' : 'Create company'}
         </button>
       </div>
     </form>
-  );
+  )
 }
 
-function RenameCell({
-  ws,
-  onSave,
-}: {
-  ws: Workspace;
-  onSave: (name: string) => Promise<boolean>;
-}) {
-  const [editing, setEditing] = useState(false);
-  const [name, setName] = useState(ws.name);
+function RenameCell({ ws, onSave }: { ws: Workspace; onSave: (name: string) => Promise<boolean> }) {
+  const [editing, setEditing] = useState(false)
+  const [name, setName] = useState(ws.name)
 
   if (!editing) {
     return (
-      <button
-        type="button"
-        className="text-left"
-        onClick={() => setEditing(true)}
-        title="Rename"
-      >
+      <button type="button" className="text-left" onClick={() => setEditing(true)} title="Rename">
         <span className="block font-medium hover:underline">{ws.name}</span>
         <span className="block text-xs text-graphite">{ws.slug}</span>
       </button>
-    );
+    )
   }
   return (
     <form
       className="flex gap-2"
       onSubmit={async (e) => {
-        e.preventDefault();
-        if (await onSave(name.trim())) setEditing(false);
+        e.preventDefault()
+        if (await onSave(name.trim())) setEditing(false)
       }}
     >
       <input
@@ -158,93 +121,69 @@ function RenameCell({
         type="button"
         className="btn-ghost !py-1 !text-xs"
         onClick={() => {
-          setName(ws.name);
-          setEditing(false);
+          setName(ws.name)
+          setEditing(false)
         }}
       >
         Cancel
       </button>
     </form>
-  );
+  )
 }
 
 /** A company's admins, and a form to add another one (e.g. when the first admin leaves). */
-function AdminsPanel({
-  ws,
-  onChanged,
-}: {
-  ws: Workspace;
-  onChanged: () => void;
-}) {
-  const load = useCallback(() => listAdmins(ws.id), [ws.id]);
-  const { data, error, reload } = useResource(load);
-  const [form, setForm] = useState({ name: "", email: "", password: "" });
+function AdminsPanel({ ws, onChanged }: { ws: Workspace; onChanged: () => void }) {
+  const load = useCallback(() => listAdmins(ws.id), [ws.id])
+  const { data, error, reload } = useResource(load)
+  const [form, setForm] = useState({ name: '', email: '', password: '' })
   const [message, setMessage] = useState<{
-    kind: "error" | "success";
-    text: string;
-  } | null>(null);
-  const [busy, setBusy] = useState(false);
+    kind: 'error' | 'success'
+    text: string
+  } | null>(null)
+  const [busy, setBusy] = useState(false)
 
   async function submit(e: FormEvent) {
-    e.preventDefault();
-    setBusy(true);
-    setMessage(null);
+    e.preventDefault()
+    setBusy(true)
+    setMessage(null)
     try {
       const admin = await addAdmin(ws.id, {
         ...form,
         name: form.name.trim(),
         email: form.email.trim(),
-      });
-      setForm({ name: "", email: "", password: "" });
+      })
+      setForm({ name: '', email: '', password: '' })
       setMessage({
-        kind: "success",
+        kind: 'success',
         text: `${admin.email} is now an admin of ${ws.name}.`,
-      });
-      reload();
-      onChanged();
+      })
+      reload()
+      onChanged()
     } catch (err) {
-      setMessage({ kind: "error", text: errorText(err) });
+      setMessage({ kind: 'error', text: errorText(err) })
     } finally {
-      setBusy(false);
+      setBusy(false)
     }
   }
 
   return (
     <div className="grid gap-4 py-2 lg:grid-cols-2">
       <div>
-        <h3 className="text-xs font-semibold tracking-wide text-graphite uppercase">
-          Admins of {ws.name}
-        </h3>
+        <h3 className="text-xs font-semibold tracking-wide text-graphite uppercase">Admins of {ws.name}</h3>
         {error && <Notice kind="error">{error}</Notice>}
         <ul className="mt-2 space-y-1 text-sm">
           {data?.map((a) => (
             <li key={a.id}>
-              <span className="font-medium">{a.name}</span>{" "}
-              <span className="text-graphite">· {a.email}</span>
-              {!a.is_active && (
-                <span className="ml-2 text-xs text-signal">deactivated</span>
-              )}
+              <span className="font-medium">{a.name}</span> <span className="text-graphite">· {a.email}</span>
+              {!a.is_active && <span className="ml-2 text-xs text-signal">deactivated</span>}
             </li>
           ))}
-          {data?.length === 0 && (
-            <li className="text-graphite">
-              No admins. Add one so the company can sign in.
-            </li>
-          )}
+          {data?.length === 0 && <li className="text-graphite">No admins. Add one so the company can sign in.</li>}
         </ul>
-        <p className="mt-2 text-xs text-graphite">
-          Employees, documents and chats belong to the company; its admins
-          manage them. You can't see them from here.
-        </p>
+        <p className="mt-2 text-xs text-graphite">Open the company to see its employees, documents and audit log.</p>
       </div>
-      <form
-        onSubmit={submit}
-        className="grid gap-2"
-        aria-label={`Add an admin to ${ws.name}`}
-      >
-        <h3 className="text-xs font-semibold tracking-wide text-graphite uppercase">
-          Add another admin
-        </h3>
+      <form onSubmit={submit} className="grid gap-2" aria-label={`Add an admin to ${ws.name}`}>
+        <h3 className="text-xs font-semibold tracking-wide text-graphite uppercase">Add another admin</h3>
         <input
           className="input"
           aria-label="Admin name"
@@ -276,45 +215,39 @@ function AdminsPanel({
         />
         {message && <Notice kind={message.kind}>{message.text}</Notice>}
         <div>
-          <button
-            type="submit"
-            className="btn-primary !py-1.5 !text-xs"
-            disabled={busy || form.password.length < 10}
-          >
-            {busy ? "Adding…" : "Add admin"}
+          <button type="submit" className="btn-primary !py-1.5 !text-xs" disabled={busy || form.password.length < 10}>
+            {busy ? 'Adding…' : 'Add admin'}
           </button>
         </div>
       </form>
     </div>
-  );
+  )
 }
 
 export function CompaniesPage() {
-  const [openId, setOpenId] = useState<string | null>(null);
-  const [showForm, setShowForm] = useState(false);
+  const { enterCompany } = useAuth()
+  const navigate = useNavigate()
+  const [openId, setOpenId] = useState<string | null>(null)
+  const [showForm, setShowForm] = useState(false)
   const [message, setMessage] = useState<{
-    kind: "error" | "success";
-    text: string;
-  } | null>(null);
-  const [confirmId, setConfirmId] = useState<string | null>(null);
-  const { data, error, loading, reload } = useResource(listWorkspaces);
+    kind: 'error' | 'success'
+    text: string
+  } | null>(null)
+  const [confirmId, setConfirmId] = useState<string | null>(null)
+  const { data, error, loading, reload } = useResource(listWorkspaces)
 
-  async function change(
-    ws: Workspace,
-    body: Partial<Pick<Workspace, "name" | "is_active">>,
-    success: string,
-  ) {
-    setMessage(null);
+  async function change(ws: Workspace, body: Partial<Pick<Workspace, 'name' | 'is_active'>>, success: string) {
+    setMessage(null)
     try {
-      await updateWorkspace(ws.id, body);
-      setMessage({ kind: "success", text: success });
-      reload();
-      return true;
+      await updateWorkspace(ws.id, body)
+      setMessage({ kind: 'success', text: success })
+      reload()
+      return true
     } catch (err) {
-      setMessage({ kind: "error", text: errorText(err) });
-      return false;
+      setMessage({ kind: 'error', text: errorText(err) })
+      return false
     } finally {
-      setConfirmId(null);
+      setConfirmId(null)
     }
   }
 
@@ -322,26 +255,22 @@ export function CompaniesPage() {
     <>
       <PageHeader
         title="Companies"
-        description="Create each customer company with its first admin. The company admin then adds their own people. You never see a company's documents or chats."
+        description="Create each customer company with its first admin, who then adds their own people. Open any company to manage its documents, users and audit log, or to chat with its documents."
         actions={
-          <button
-            type="button"
-            className="btn-primary"
-            onClick={() => setShowForm((v) => !v)}
-          >
-            {showForm ? "Close" : "Add company"}
+          <button type="button" className="btn-primary" onClick={() => setShowForm((v) => !v)}>
+            {showForm ? 'Close' : 'Add company'}
           </button>
         }
       />
       {showForm && (
         <CreateWorkspaceForm
           onCreated={(ws, email) => {
-            setShowForm(false);
+            setShowForm(false)
             setMessage({
-              kind: "success",
+              kind: 'success',
               text: `Created ${ws.name}. ${email} can now sign in as its admin.`,
-            });
-            reload();
+            })
+            reload()
           }}
         />
       )}
@@ -378,37 +307,41 @@ export function CompaniesPage() {
                         <RenameCell
                           key={ws.name}
                           ws={ws}
-                          onSave={(name) =>
-                            change(ws, { name }, `Renamed to ${name}.`)
-                          }
+                          onSave={(name) => change(ws, { name }, `Renamed to ${name}.`)}
                         />
                       </td>
                       <td>
-                        <span
-                          className={`text-xs font-medium ${ws.is_active ? "text-pine" : "text-signal"}`}
-                        >
-                          {ws.is_active ? "✓ Active" : "– Suspended"}
+                        <span className={`text-xs font-medium ${ws.is_active ? 'text-pine' : 'text-signal'}`}>
+                          {ws.is_active ? '✓ Active' : '– Suspended'}
                         </span>
                       </td>
                       <td className="whitespace-nowrap text-graphite">
-                        {ws.user_count}{" "}
+                        {ws.user_count}{' '}
                         <span className="text-xs">
                           ({ws.admin_count} admin
-                          {ws.admin_count === 1 ? "" : "s"})
+                          {ws.admin_count === 1 ? '' : 's'})
                         </span>
                       </td>
                       <td className="text-graphite">{ws.document_count}</td>
-                      <td className="whitespace-nowrap text-graphite">
-                        {formatDate(ws.created_at)}
-                      </td>
+                      <td className="whitespace-nowrap text-graphite">{formatDate(ws.created_at)}</td>
                       <td className="text-right whitespace-nowrap">
+                        <button
+                          type="button"
+                          className="btn-primary mr-2 !py-1 !text-xs"
+                          aria-label={`Open ${ws.name}`}
+                          title="Work inside this company: its documents, users, audit log and chat"
+                          onClick={() => {
+                            enterCompany({ id: ws.id, name: ws.name })
+                            navigate('/admin')
+                          }}
+                        >
+                          Open
+                        </button>
                         <button
                           type="button"
                           className="btn-ghost mr-2 !py-1 !text-xs"
                           aria-expanded={openId === ws.id}
-                          onClick={() =>
-                            setOpenId(openId === ws.id ? null : ws.id)
-                          }
+                          onClick={() => setOpenId(openId === ws.id ? null : ws.id)}
                         >
                           Admins
                         </button>
@@ -447,13 +380,7 @@ export function CompaniesPage() {
                           <button
                             type="button"
                             className="btn-ghost !py-1 !text-xs"
-                            onClick={() =>
-                              void change(
-                                ws,
-                                { is_active: true },
-                                `${ws.name} is active again.`,
-                              )
-                            }
+                            onClick={() => void change(ws, { is_active: true }, `${ws.name} is active again.`)}
                           >
                             Reactivate
                           </button>
@@ -468,12 +395,12 @@ export function CompaniesPage() {
                       </tr>
                     )}
                   </Fragment>
-                );
+                )
               })}
             </tbody>
           </table>
         </div>
       )}
     </>
-  );
+  )
 }

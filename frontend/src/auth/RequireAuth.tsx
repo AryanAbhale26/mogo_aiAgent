@@ -9,7 +9,7 @@ import { useAuth } from './useAuth'
  * the backend checks the token and role on every request, which is the real lock.
  */
 export function RequireAuth({ children, role }: { children: ReactNode; role?: Role | Role[] }) {
-  const { status, user } = useAuth()
+  const { status, user, company } = useAuth()
   const location = useLocation()
 
   if (status === 'loading') {
@@ -20,7 +20,10 @@ export function RequireAuth({ children, role }: { children: ReactNode; role?: Ro
     )
   }
   if (!user) return <Navigate to="/login" replace state={{ from: location.pathname }} />
-  const allowed = role === undefined || (Array.isArray(role) ? role.includes(user.role) : user.role === role)
+  // Inside a company they opened, the super admin can do everything that company's admin can.
+  const actsAs: Role[] = user.role === 'SUPERADMIN' && company ? ['SUPERADMIN', 'ADMIN'] : [user.role]
+  const wanted = role === undefined ? actsAs : Array.isArray(role) ? role : [role]
+  const allowed = actsAs.some((r) => wanted.includes(r))
   if (!allowed) return <Navigate to={homeFor(user.role)} replace />
   return <>{children}</>
 }

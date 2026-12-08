@@ -6,7 +6,7 @@ from collections import defaultdict, deque
 from typing import Annotated
 
 import jwt
-from fastapi import Depends, HTTPException, Request, status
+from fastapi import Depends, Header, HTTPException, Request, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from pymongo.database import Database
 
@@ -69,8 +69,14 @@ def get_current_user(
     db: DB,
     settings: AppSettings,
     credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(bearer)],
+    company: Annotated[str | None, Header(alias="X-Workspace-Id")] = None,
 ) -> dict:
-    """Checks the token AND the database on every request, so deactivation and role changes apply at once."""
+    """Checks the token AND the database on every request, so deactivation and role changes apply at once.
+
+    The SUPERADMIN can work inside any company: the screens send the chosen company in the
+    X-Workspace-Id header, and for that request the super admin acts in that workspace.
+    Everyone else is always pinned to their own company; the header is ignored for them.
+    """
     if credentials is None:
         raise _UNAUTHORIZED
     try:
@@ -80,19 +86,36 @@ def get_current_user(
     user = user_service.get_by_id(db, str(payload.get("sub", "")))
     if user is None or not user["is_active"]:
         raise _UNAUTHORIZED
-    if user["role"] != "SUPERADMIN":
-        workspace = workspace_service.get(db, user.get("workspace_id"))
-        if workspace is None or not workspace["is_active"]:
-            raise _UNAUTHORIZED  # a suspended company is signed out everywhere
+    if user["role"] == "SUPERADMIN":
+        if not company:
+            return user
+        if workspace_service.get(db, company) is None:
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Company not found.")
+        return {**user, "workspace_id": company}  # a copy for this request; the stored account is unchanged
+    workspace = workspace_service.get(db, user.get("workspace_id"))
+    if workspace is None or not workspace["is_active"]:
+        raise _UNAUTHORIZED  # a suspended company is signed out everywhere
     return user
 
 
 CurrentUser = Annotated[dict, Depends(get_current_user)]
 
 
+_PICK_COMPANY = HTTPException(status_code=status.HTTP_400_BAD_REQUEST,
+                              detail="Choose a company first (super admin).")
+
+
+def _superadmin_in_company(user: dict) -> bool:
+    if user["role"] != "SUPERADMIN":
+        return False
+    if not user.get("workspace_id"):
+        raise _PICK_COMPANY
+    return True
+
+
 def require_company_member(user: CurrentUser) -> dict:
-    """Admins and employees of a company. The SUPERADMIN has no company, so no chat or company data."""
-    if user["role"] not in ("ADMIN", "EMPLOYEE"):
+    """Admins and employees of a company, or the SUPERADMIN working inside a chosen company."""
+    if user["role"] not in ("ADMIN", "EMPLOYEE") and not _superadmin_in_company(user):
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Company accounts only.")
     return user
 
@@ -101,8 +124,8 @@ CompanyUser = Annotated[dict, Depends(require_company_member)]
 
 
 def require_admin(user: CurrentUser) -> dict:
-    """A company admin (never the SUPERADMIN: Mogo staff can't read a customer's documents or users)."""
-    if user["role"] != "ADMIN":
+    """A company admin, or the SUPERADMIN, who has every admin power inside whichever company they choose."""
+    if user["role"] != "ADMIN" and not _superadmin_in_company(user):
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Administrators only.")
     return user
 
