@@ -144,7 +144,7 @@ def test_old_owner_flag_becomes_the_superadmin():
 
 
 def test_three_kinds_of_user_stay_apart(client, db):
-    """Super admin: companies only. Company admin: own company only, no companies. Employee: chat only."""
+    """Super admin: every company. Company admin: own company only, no companies. Employee: chat only."""
     acme, _ = two_companies(client, db)
     add_user(db, email="root@mogo.app", role="SUPERADMIN")
     root = login(client, "root@mogo.app")
@@ -152,15 +152,19 @@ def test_three_kinds_of_user_stay_apart(client, db):
 
     me = client.get("/api/auth/me", headers=root).json()
     assert me["role"] == "SUPERADMIN" and me["workspace_id"] is None
-    for path in ("/api/admin/documents", "/api/admin/users", "/api/admin/dashboard", "/api/admin/audit-logs",
-                 "/api/chat/sessions"):
-        assert client.get(path, headers=root).status_code == 403, path  # no customer data for Mogo staff
-    assert client.post("/api/chat", headers=root, json={"question": "hi"}).status_code == 403
+    for path in ("/api/admin/documents", "/api/admin/users", "/api/chat/sessions"):
+        resp = client.get(path, headers=root)
+        assert resp.status_code == 400 and "Choose a company" in resp.json()["detail"], path
 
     for headers in (acme, employee):
         assert client.get("/api/platform/workspaces", headers=headers).status_code == 403
         assert client.post("/api/platform/workspaces", headers=headers, json={}).status_code in (403, 422)
     assert client.get("/api/admin/users", headers=employee).status_code == 403
+
+    # The header only works for the super admin: a company admin can't use it to peek at another company.
+    globex_id = workspace(db, "Globex")
+    users = client.get("/api/admin/users", headers=acme | {"X-Workspace-Id": globex_id}).json()["items"]
+    assert {u["email"] for u in users} == {"a@acme.com", "emp@acme.com"}
 
     # A company admin can't make anyone a super admin.
     body = {"name": "X", "email": "x@acme.com", "password": PASSWORD, "role": "SUPERADMIN"}
@@ -180,3 +184,42 @@ def test_superadmin_adds_more_admins_to_a_company(client, db):
     admins = client.get(f"/api/platform/workspaces/{acme_id}/admins", headers=root).json()
     assert [a["email"] for a in admins] == ["a@acme.com", "second@acme.com"]  # employees aren't listed
     assert client.get("/api/platform/workspaces/0123456789ab0123456789ab/admins", headers=root).status_code == 404
+
+
+def test_superadmin_works_inside_any_company(client, db, knowledge_base):
+    acme, _ = two_companies(client, db)
+    add_user(db, email="root@mogo.app", role="SUPERADMIN")
+    root = login(client, "root@mogo.app")
+    in_acme = root | {"X-Workspace-Id": workspace(db, "Acme")}
+    in_globex = root | {"X-Workspace-Id": workspace(db, "Globex")}
+
+    # Full admin powers inside the chosen company.
+    doc = upload(client, in_acme, "vpn.txt", VPN_TEXT).json()[0]["document"]
+    assert client.get("/api/admin/documents", headers=acme).json()["total"] == 1  # the company sees it too
+    assert {u["email"] for u in client.get("/api/admin/users", headers=in_acme).json()["items"]} == {
+        "a@acme.com", "emp@acme.com"}
+    body = {"name": "New", "email": "new@acme.com", "password": PASSWORD, "role": "EMPLOYEE"}
+    assert client.post("/api/admin/users", headers=in_acme, json=body).json()["workspace_id"] == workspace(db, "Acme")
+    assert client.get("/api/admin/dashboard", headers=in_acme).json()["documents"]["total"] == 1
+    assert client.get("/api/admin/documents", headers=in_globex).json()["total"] == 0  # and only that company
+    assert client.get(f"/api/admin/documents/{doc['id']}", headers=in_globex).status_code == 404
+
+    # Chat with that company's documents; conversations are kept per company.
+    assert client.post("/api/chat", headers=in_acme, json={"question": "VPN help"}).status_code == 200
+    assert client.get("/api/chat/sessions", headers=in_acme).json()["total"] == 1
+    assert client.get("/api/chat/sessions", headers=in_globex).json()["total"] == 0
+
+    # What the super admin did is in the company's own audit log.
+    logs = client.get("/api/admin/audit-logs?page_size=100", headers=acme).json()["items"]
+    assert any(e["actor_email"] == "root@mogo.app" and e["action"] == "document.uploaded" for e in logs)
+    bad = root | {"X-Workspace-Id": "0123456789ab0123456789ab"}
+    assert client.get("/api/admin/documents", headers=bad).status_code == 404
+
+
+def test_old_conversations_get_their_owners_company():
+    db = mongomock.MongoClient(tz_aware=True)["mogo_migrate"]
+    uid = db.users.insert_one({"email": "e@x.com", "workspace_id": "w1"}).inserted_id
+    db.chat_sessions.insert_one({"user_id": str(uid), "title": "old"})
+    assert workspace_service.migrate_chat_sessions(db) == 1
+    assert db.chat_sessions.find_one()["workspace_id"] == "w1"
+    assert workspace_service.migrate_chat_sessions(db) == 0
