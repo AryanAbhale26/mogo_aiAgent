@@ -10,6 +10,7 @@ const SOURCE_STYLE: Record<SourceUsed, string> = {
   web_search: 'text-cobalt',
   direct: 'text-graphite',
   blocked: 'text-signal',
+  off_topic: 'text-graphite',
   insufficient_evidence: 'text-signal',
 }
 
@@ -47,6 +48,11 @@ export function Answer({ message }: { message: AssistantMessage }) {
 
         <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-graphite">
           <span className={`font-medium ${SOURCE_STYLE[r.source_used]}`}>{SOURCE_LABEL[r.source_used]}</span>
+          {r.judge?.passed && (
+            <span className="text-pine" title={r.judge.reason || undefined}>
+              ✓ Judge: grounded {r.judge.groundedness}/5 · relevant {r.judge.relevance}/5
+            </span>
+          )}
           {r.latency_ms > 0 && <span>{(r.latency_ms / 1000).toFixed(1)} s</span>}
           {r.trace.length > 0 && (
             <button

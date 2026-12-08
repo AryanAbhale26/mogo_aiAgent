@@ -21,6 +21,7 @@ function toMessage(m: StoredMessage): Message {
       citations: m.citations,
       trace: m.trace,
       grounded: m.grounded,
+      judge: m.judge ?? null,
       rewrites: 0,
       latency_ms: m.latency_ms ?? 0,
     },
