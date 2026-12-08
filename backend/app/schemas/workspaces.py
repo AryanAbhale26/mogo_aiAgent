@@ -27,3 +27,11 @@ class CreateWorkspaceRequest(BaseModel):
 class UpdateWorkspaceRequest(BaseModel):
     name: str | None = Field(default=None, min_length=1, max_length=100)
     is_active: bool | None = None
+
+
+class AddAdminRequest(BaseModel):
+    """Another admin for an existing company (e.g. when its first admin leaves)."""
+
+    name: str = Field(min_length=1, max_length=120)
+    email: EmailStr
+    password: str = Field(min_length=10, max_length=200)

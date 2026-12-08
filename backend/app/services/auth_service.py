@@ -19,6 +19,8 @@ SUSPENDED = "Your company's workspace is suspended. Contact the Mogo team."
 
 
 def workspace_active(db: Database, user: dict) -> bool:
+    if user["role"] == "SUPERADMIN":
+        return True  # belongs to no company, so no company can be suspended under them
     ws = workspace_service.get(db, user.get("workspace_id"))
     return ws is not None and ws["is_active"]
 
@@ -51,7 +53,7 @@ def login(db: Database, settings: Settings, *, email: str, password: str, ip: st
         audit_service.record(db, action="auth.login_failed", resource_type="user",
                              resource_id=str(user["_id"]) if user else None,
                              actor_email=user_service.normalize_email(email), metadata={"reason": reason, "ip": ip},
-                             workspace_id=user["workspace_id"] if user else None)
+                             workspace_id=user.get("workspace_id") if user else None)
         if user is not None and password_ok and not user["is_active"]:
             raise AuthError("This account is deactivated. Contact an administrator.")
         raise AuthError()
@@ -59,14 +61,14 @@ def login(db: Database, settings: Settings, *, email: str, password: str, ip: st
     if not workspace_active(db, user):
         audit_service.record(db, action="auth.login_failed", resource_type="user", resource_id=str(user["_id"]),
                              actor_email=user["email"], metadata={"reason": "workspace_suspended", "ip": ip},
-                             workspace_id=user["workspace_id"])
+                             workspace_id=user.get("workspace_id"))
         raise AuthError(SUSPENDED)
 
     user_id = str(user["_id"])
     db.users.update_one({"_id": user["_id"]}, {"$set": {"last_login_at": utcnow()}})
     audit_service.record(db, action="auth.login_succeeded", resource_type="user", resource_id=user_id,
                          actor_id=user_id, actor_email=user["email"], metadata={"ip": ip},
-                         workspace_id=user["workspace_id"])
+                         workspace_id=user.get("workspace_id"))
     access = create_access_token(settings, user_id=user_id, role=user["role"])
     return user, access, _issue_refresh_token(db, settings, user_id)
 
@@ -88,4 +90,5 @@ def logout(db: Database, refresh_token: str | None, user: dict | None) -> None:
         db.refresh_tokens.delete_one({"token_hash": hash_token(refresh_token)})
     if user is not None:
         audit_service.record(db, action="auth.logout", resource_type="user", resource_id=str(user["_id"]),
-                             actor_id=str(user["_id"]), actor_email=user["email"], workspace_id=user["workspace_id"])
+                             actor_id=str(user["_id"]), actor_email=user["email"],
+                             workspace_id=user.get("workspace_id"))

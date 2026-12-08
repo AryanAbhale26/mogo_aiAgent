@@ -80,16 +80,28 @@ def get_current_user(
     user = user_service.get_by_id(db, str(payload.get("sub", "")))
     if user is None or not user["is_active"]:
         raise _UNAUTHORIZED
-    workspace = workspace_service.get(db, user.get("workspace_id"))
-    if workspace is None or not workspace["is_active"]:
-        raise _UNAUTHORIZED  # a suspended company is signed out everywhere
+    if user["role"] != "SUPERADMIN":
+        workspace = workspace_service.get(db, user.get("workspace_id"))
+        if workspace is None or not workspace["is_active"]:
+            raise _UNAUTHORIZED  # a suspended company is signed out everywhere
     return user
 
 
 CurrentUser = Annotated[dict, Depends(get_current_user)]
 
 
+def require_company_member(user: CurrentUser) -> dict:
+    """Admins and employees of a company. The SUPERADMIN has no company, so no chat or company data."""
+    if user["role"] not in ("ADMIN", "EMPLOYEE"):
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Company accounts only.")
+    return user
+
+
+CompanyUser = Annotated[dict, Depends(require_company_member)]
+
+
 def require_admin(user: CurrentUser) -> dict:
+    """A company admin (never the SUPERADMIN: Mogo staff can't read a customer's documents or users)."""
     if user["role"] != "ADMIN":
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Administrators only.")
     return user
@@ -98,14 +110,14 @@ def require_admin(user: CurrentUser) -> dict:
 AdminUser = Annotated[dict, Depends(require_admin)]
 
 
-def require_platform_owner(user: CurrentUser) -> dict:
-    """The Mogo operator who creates and suspends customer workspaces."""
-    if not user.get("is_platform_owner"):
-        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Platform owner only.")
+def require_superadmin(user: CurrentUser) -> dict:
+    """Mogo's own operator, who creates companies and their admins."""
+    if user["role"] != "SUPERADMIN":
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Super admin only.")
     return user
 
 
-PlatformOwner = Annotated[dict, Depends(require_platform_owner)]
+SuperAdmin = Annotated[dict, Depends(require_superadmin)]
 
 
 class RateLimiter:

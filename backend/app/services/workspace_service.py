@@ -71,8 +71,6 @@ def update(db: Database, workspace_id: str, *, actor: dict, name: str | None,
         changes["name"] = " ".join(name.split())
         changes["slug"] = slugify(changes["name"])
     if is_active is not None and is_active != ws["is_active"]:
-        if not is_active and workspace_id == actor.get("workspace_id"):
-            raise WorkspaceError("You can't suspend your own workspace.", 403)
         changes["is_active"] = is_active
     if changes:
         changes["updated_at"] = utcnow()
@@ -91,8 +89,7 @@ def update(db: Database, workspace_id: str, *, actor: dict, name: str | None,
 def migrate_to_workspaces(db: Database, default_name: str) -> str | None:
     """One-time upgrade of data created before workspaces existed. Safe to run on every start.
 
-    Records without a workspace move into a default workspace, and if nobody owns the
-    platform yet, the earliest admin becomes the platform owner.
+    Records without a workspace move into a default workspace.
     """
     missing = any(db[c].count_documents({"workspace_id": {"$exists": False}}, limit=1) for c in OWNED_COLLECTIONS)
     if not missing:
@@ -101,8 +98,17 @@ def migrate_to_workspaces(db: Database, default_name: str) -> str | None:
     wid = str(ws["_id"])
     for collection in OWNED_COLLECTIONS:
         db[collection].update_many({"workspace_id": {"$exists": False}}, {"$set": {"workspace_id": wid}})
-    if db.users.count_documents({"is_platform_owner": True}, limit=1) == 0:
-        first_admin = db.users.find_one({"role": "ADMIN", "is_active": True}, sort=[("created_at", 1)])
-        if first_admin is not None:
-            db.users.update_one({"_id": first_admin["_id"]}, {"$set": {"is_platform_owner": True}})
     return wid
+
+
+def migrate_platform_owner(db: Database) -> int:
+    """Earlier versions marked the root account as a company admin with an "owner" flag.
+
+    That account becomes the SUPERADMIN: it leaves its company and keeps only the platform console.
+    """
+    owners = list(db.users.find({"is_platform_owner": True}, {"_id": 1}))
+    for user in owners:
+        db.users.update_one({"_id": user["_id"]}, {"$set": {"role": "SUPERADMIN", "workspace_id": None},
+                                                   "$unset": {"is_platform_owner": ""}})
+        db.refresh_tokens.delete_many({"user_id": str(user["_id"])})  # sign in again with the new role
+    return len(owners)

@@ -4,7 +4,7 @@ from fastapi import APIRouter, HTTPException, Query, status
 
 from app.api.dependencies import DB, AdminUser
 from app.schemas.admin import AuditLogOut, DashboardOut
-from app.schemas.common import Page, Role
+from app.schemas.common import CompanyRole, Page
 from app.schemas.users import CreateUserRequest, UpdateUserRequest, UserOut
 from app.services import audit_service, dashboard_service, user_service
 
@@ -25,7 +25,8 @@ def dashboard(db: DB, admin: AdminUser) -> DashboardOut:
 
 @router.get("/users", response_model=Page[UserOut])
 def list_users(db: DB, admin: AdminUser, page: PageNo = 1, page_size: PageSize = 20,
-               search: Annotated[str | None, Query(max_length=100)] = None, role: Role | None = None) -> Page[UserOut]:
+               search: Annotated[str | None, Query(max_length=100)] = None,
+               role: CompanyRole | None = None) -> Page[UserOut]:
     items, total = user_service.list_users(db, workspace_id=admin["workspace_id"], page=page, page_size=page_size,
                                            search=search, role=role)
     return Page(items=items, total=total, page=page, page_size=page_size)

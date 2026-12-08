@@ -4,7 +4,10 @@ from pydantic import BaseModel
 
 T = TypeVar("T")
 
-Role = Literal["ADMIN", "EMPLOYEE"]
+# SUPERADMIN: Mogo's own operator; manages companies, belongs to none, sees no company data.
+# ADMIN: a company's admin. EMPLOYEE: a company's staff (chat only).
+Role = Literal["SUPERADMIN", "ADMIN", "EMPLOYEE"]
+CompanyRole = Literal["ADMIN", "EMPLOYEE"]  # the roles a company admin can give
 
 
 class Page(BaseModel, Generic[T]):

@@ -1,7 +1,8 @@
-"""Create an administrator for a company workspace (there is no public sign-up).
+"""Create accounts from the command line (there is no public sign-up).
 
-The workspace is created if it doesn't exist. The very first user ever created becomes
-the platform owner, who can then create and suspend other companies' workspaces.
+The first run creates the SUPERADMIN (Mogo's own operator, who belongs to no company).
+Later runs create a company admin, creating the company if needed. Normally the super
+admin does that in the website instead.
 
 Run from backend/:
     .venv\\Scripts\\python.exe -m app.scripts.create_admin
@@ -21,10 +22,17 @@ def main() -> int:
     client, db = connect(settings)
     try:
         ensure_indexes(db)
-        company = input(f"Company / workspace name [{settings.default_workspace_name}]: ").strip()
-        company = company or settings.default_workspace_name
-        name = input("Admin name: ").strip()
-        email = input("Admin email: ").strip()
+        workspace_service.migrate_to_workspaces(db, settings.default_workspace_name)
+        workspace_service.migrate_platform_owner(db)
+        first = db.users.count_documents({"role": "SUPERADMIN"}, limit=1) == 0
+        if first:
+            print("No super admin yet: creating the SUPERADMIN account.")
+            company = None
+        else:
+            company = input(f"Company name [{settings.default_workspace_name}]: ").strip()
+            company = company or settings.default_workspace_name
+        name = input("Name: ").strip()
+        email = input("Email: ").strip()
         password = getpass.getpass("Password (min 10 characters, hidden): ")
         if getpass.getpass("Repeat password: ") != password:
             print("Passwords don't match.")
@@ -32,21 +40,22 @@ def main() -> int:
         if not name or "@" not in email or len(password) < 10:
             print("Enter a name, a valid email and a password of at least 10 characters.")
             return 1
-        workspace_service.migrate_to_workspaces(db, settings.default_workspace_name)
-        ws = db.workspaces.find_one({"slug": workspace_service.slugify(company)})
         try:
-            ws = ws or workspace_service.create(db, company)
-            first_ever = db.users.count_documents({}, limit=1) == 0
-            user = user_service.create_user(db, name=name, email=email, password=password, role="ADMIN",
-                                            workspace_id=str(ws["_id"]), is_platform_owner=first_ever)
+            wid = None
+            if company:
+                ws = db.workspaces.find_one({"slug": workspace_service.slugify(company)})
+                wid = str((ws or workspace_service.create(db, company))["_id"])
+            role = "SUPERADMIN" if first else "ADMIN"
+            user = user_service.create_user(db, name=name, email=email, password=password, role=role,
+                                            workspace_id=wid)
         except (user_service.UserError, workspace_service.WorkspaceError) as exc:
             print(exc.message)
             return 1
         audit_service.record(db, action="user.created", resource_type="user", resource_id=str(user["_id"]),
-                             actor_email="cli:create_admin", workspace_id=str(ws["_id"]),
-                             metadata={"email": user["email"], "role": "ADMIN"})
-        owner = " - platform owner" if user["is_platform_owner"] else ""
-        print(f"Admin created: {user['email']} in workspace '{ws['name']}'{owner}")
+                             actor_email="cli:create_admin", workspace_id=wid,
+                             metadata={"email": user["email"], "role": role})
+        where = f" for company '{company}'" if company else ""
+        print(f"Created {role} {user['email']}{where}.")
         return 0
     finally:
         client.close()
