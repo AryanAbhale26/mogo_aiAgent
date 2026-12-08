@@ -1,6 +1,15 @@
 // Mirrors backend/app/schemas/chat.py. Keep the two in step.
 
-export type SourceUsed = 'private_kb' | 'web_search' | 'direct' | 'blocked' | 'insufficient_evidence'
+export type SourceUsed = 'private_kb' | 'web_search' | 'direct' | 'blocked' | 'off_topic' | 'insufficient_evidence'
+
+/** The LLM judge's 1-5 scores for an answer built from sources. */
+export interface Judge {
+  groundedness: number
+  relevance: number
+  citation_quality: number
+  passed: boolean
+  reason: string
+}
 
 export interface Citation {
   id: number
@@ -23,6 +32,7 @@ export interface ChatResponse {
   citations: Citation[]
   trace: TraceStep[]
   grounded: 'grounded' | 'not_grounded' | null
+  judge?: Judge | null
   rewrites: number
   latency_ms: number
 }
@@ -71,6 +81,7 @@ export interface StoredMessage {
   trace: TraceStep[]
   source_used: SourceUsed | null
   grounded: 'grounded' | 'not_grounded' | null
+  judge?: Judge | null
   latency_ms: number | null
   created_at: string
 }

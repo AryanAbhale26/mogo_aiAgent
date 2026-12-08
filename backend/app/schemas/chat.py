@@ -25,7 +25,17 @@ class TraceStepOut(BaseModel):
     detail: str = ""
 
 
-SourceUsed = Literal["private_kb", "web_search", "direct", "blocked", "insufficient_evidence"]
+SourceUsed = Literal["private_kb", "web_search", "direct", "blocked", "off_topic", "insufficient_evidence"]
+
+
+class JudgeOut(BaseModel):
+    """The LLM judge's scores (1-5) for an answer built from evidence."""
+
+    groundedness: int
+    relevance: int
+    citation_quality: int
+    passed: bool
+    reason: str = ""
 
 
 class ChatResponse(BaseModel):
@@ -34,6 +44,7 @@ class ChatResponse(BaseModel):
     citations: list[Citation]
     trace: list[TraceStepOut]
     grounded: Literal["grounded", "not_grounded"] | None = None
+    judge: JudgeOut | None = None
     rewrites: int = 0
     latency_ms: int
 
@@ -61,6 +72,7 @@ class StoredMessage(BaseModel):
     trace: list[TraceStepOut] = []
     source_used: SourceUsed | None = None
     grounded: Literal["grounded", "not_grounded"] | None = None
+    judge: JudgeOut | None = None
     latency_ms: int | None = None
     created_at: datetime
 

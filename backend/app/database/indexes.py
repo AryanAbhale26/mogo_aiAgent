@@ -38,3 +38,6 @@ def ensure_indexes(db: Database) -> None:
     db.ingestion_jobs.create_index([("document_id", ASCENDING), ("created_at", DESCENDING)], name="document_jobs")
     db.ingestion_jobs.create_index([("status", ASCENDING), ("created_at", DESCENDING)], name="status_recent")
     db.ingestion_jobs.create_index([("created_at", DESCENDING)], name="recent")
+
+    db.eval_cases.create_index([("workspace_id", ASCENDING), ("created_at", ASCENDING)], name="workspace_order")
+    db.eval_runs.create_index([("workspace_id", ASCENDING), ("started_at", DESCENDING)], name="workspace_recent")

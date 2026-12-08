@@ -7,9 +7,10 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from pymongo.database import Database
 
-from app.api.routes import admin, auth, chat, documents, health, platform
+from app.api.routes import admin, auth, chat, documents, evals, health, platform
 from app.core.config import Settings, get_settings
 from app.database.indexes import ensure_indexes
+from app.evals.service import recover_interrupted_runs
 from app.ingestion.pipeline import recover_interrupted_jobs
 from app.services.chat_service import ChatService
 from app.services.workspace_service import migrate_to_workspaces
@@ -74,6 +75,7 @@ def create_app(
             moved_to = migrate_to_workspaces(app.state.db, settings.default_workspace_name)
             if moved_to:
                 logger.warning("Moved existing data into workspace %s (one-time upgrade)", moved_to)
+            recover_interrupted_runs(app.state.db)
             recovered = recover_interrupted_jobs(app.state.db)
             if recovered:
                 logger.warning("Marked %s interrupted ingestion job(s) as FAILED (retry them in the admin panel)",
@@ -118,6 +120,7 @@ def create_app(
     app.include_router(admin.router)
     app.include_router(documents.router)
     app.include_router(platform.router)
+    app.include_router(evals.router)
     return app
 
 

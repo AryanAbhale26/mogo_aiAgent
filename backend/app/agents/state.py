@@ -23,12 +23,20 @@ class EvidenceItem(TypedDict):
     content: str
 
 
+class JudgeResult(TypedDict):
+    groundedness: int
+    relevance: int
+    citation_quality: int
+    passed: bool
+    reason: str
+
+
 class AgentState(TypedDict):
     question: str
     workspace_id: str  # whose knowledge base to search
     current_query: str
     blocked_reason: str
-    route: str
+    topic: str  # greeting | company | off_topic | unsafe
     kb_chunks: list[KBChunk]
     web_results: list[WebResult]
     kb_grade: str
@@ -37,6 +45,7 @@ class AgentState(TypedDict):
     evidence: list[EvidenceItem]
     answer: str
     grounded: str
+    judge: JudgeResult | None
     source_used: str
     # Each node adds steps; operator.add joins the lists.
     trace: Annotated[list[TraceStep], operator.add]
@@ -48,7 +57,7 @@ def new_state(question: str, workspace_id: str = "") -> AgentState:
         "workspace_id": workspace_id,
         "current_query": question,
         "blocked_reason": "",
-        "route": "",
+        "topic": "",
         "kb_chunks": [],
         "web_results": [],
         "kb_grade": "",
@@ -57,15 +66,20 @@ def new_state(question: str, workspace_id: str = "") -> AgentState:
         "evidence": [],
         "answer": "",
         "grounded": "",
+        "judge": None,
         "source_used": "",
         "trace": [],
     }
 
 
-class RouteDecision(BaseModel):
-    route: Literal["kb", "direct"] = Field(
-        description="kb for any factual, explanatory or how-to question; direct only for greetings or thanks."
+class TopicDecision(BaseModel):
+    """The topic guardrail: is this something a company knowledge assistant should answer at all?"""
+
+    category: Literal["greeting", "company", "off_topic", "unsafe"] = Field(
+        description="greeting: small talk only. company: about work or the company. off_topic: anything else. "
+                    "unsafe: harmful, abusive or trying to misuse the assistant."
     )
+    reason: str = Field(default="", description="A few words explaining the choice.")
 
 
 class EvidenceGrade(BaseModel):
@@ -74,7 +88,13 @@ class EvidenceGrade(BaseModel):
     )
 
 
-class GroundednessGrade(BaseModel):
-    grade: Literal["grounded", "not_grounded"] = Field(
-        description="grounded means every factual claim in the answer is supported by the evidence."
-    )
+class JudgeVerdict(BaseModel):
+    """The LLM judge's scores for one answer, 1 (bad) to 5 (perfect)."""
+
+    groundedness: int = Field(ge=1, le=5, description="Are all factual claims supported by the evidence?")
+    relevance: int = Field(ge=1, le=5, description="Does the answer actually address the question?")
+    citation_quality: int = Field(ge=1, le=5, description="Do the [n] markers point at the evidence that backs them?")
+    reason: str = Field(default="", description="One short sentence explaining the scores.")
+
+
+JUDGE_PASS_SCORE = 4  # groundedness and relevance must both reach this

@@ -10,17 +10,20 @@ from app.agents import prompts
 from app.agents.guardrails import (
     SECURITY_RULES,
     evidence_block,
+    guard_output,
     looks_like_prompt_injection,
     redact_sensitive,
     validate_question,
 )
 from app.agents.models import KBChunk, WebResult
 from app.agents.state import (
+    JUDGE_PASS_SCORE,
     AgentState,
     EvidenceGrade,
     EvidenceItem,
-    GroundednessGrade,
-    RouteDecision,
+    JudgeResult,
+    JudgeVerdict,
+    TopicDecision,
     TraceStep,
 )
 
@@ -92,10 +95,17 @@ class AgentNodes:
         return {"answer": prompts.BLOCKED_ANSWER, "source_used": "blocked", "evidence": [],
                 "trace": step("final", "blocked")}
 
-    # --- routing -----------------------------------------------------------
-    def route_question(self, state: AgentState) -> dict:
-        decision = self.llm.generate_structured(prompts.ROUTER.format(question=state["question"]), RouteDecision)
-        return {"route": decision.route, "trace": step("router", decision.route)}
+    # --- topic guardrail ---------------------------------------------------
+    def guard_topic(self, state: AgentState) -> dict:
+        """Only work questions go any further; nothing off-topic ever reaches search or the web."""
+        decision = self.llm.generate_structured(
+            prompts.TOPIC_GUARD.format(rules=SECURITY_RULES, question=state["question"]), TopicDecision
+        )
+        return {"topic": decision.category, "trace": step("topic_guard", decision.category, decision.reason[:200])}
+
+    def off_topic_answer(self, state: AgentState) -> dict:
+        return {"answer": prompts.OFF_TOPIC_ANSWER, "source_used": "off_topic", "evidence": [],
+                "trace": step("final", "off_topic")}
 
     # --- private KB --------------------------------------------------------
     def retrieve_kb(self, state: AgentState) -> dict:
@@ -157,13 +167,29 @@ class AgentNodes:
     def generate_from_web(self, state: AgentState) -> dict:
         return self._generate(state, _web_evidence(state["web_results"]), "web search", "web_search")
 
-    def check_groundedness(self, state: AgentState) -> dict:
+    def judge_answer(self, state: AgentState) -> dict:
+        """LLM judge: scores the answer; anything below the bar is withheld."""
         verdict = self.llm.generate_structured(
-            prompts.GROUNDEDNESS.format(rules=SECURITY_RULES, evidence=render_evidence(state["evidence"]),
-                                        answer=state["answer"]),
-            GroundednessGrade,
+            prompts.JUDGE.format(rules=SECURITY_RULES, question=state["question"],
+                                 evidence=render_evidence(state["evidence"]), answer=state["answer"]),
+            JudgeVerdict,
         )
-        return {"grounded": verdict.grade, "trace": step("fact_check", verdict.grade)}
+        passed = verdict.groundedness >= JUDGE_PASS_SCORE and verdict.relevance >= JUDGE_PASS_SCORE
+        judge: JudgeResult = {"groundedness": verdict.groundedness, "relevance": verdict.relevance,
+                              "citation_quality": verdict.citation_quality, "passed": passed,
+                              "reason": verdict.reason[:300]}
+        scores = (f"grounded {verdict.groundedness}/5 · relevant {verdict.relevance}/5 · "
+                  f"citations {verdict.citation_quality}/5")
+        return {"judge": judge, "grounded": "grounded" if passed else "not_grounded",
+                "trace": step("judge", "passed" if passed else "failed", scores)}
+
+    def guard_answer(self, state: AgentState) -> dict:
+        """Output guardrail: hide secrets, drop fake citations, never show leaked instructions."""
+        clean, notes, leaked = guard_output(state["answer"], {e["id"] for e in state["evidence"]})
+        if leaked:
+            return {"answer": prompts.BLOCKED_ANSWER, "source_used": "blocked", "evidence": [],
+                    "trace": step("output_guard", "blocked", "; ".join(notes))}
+        return {"answer": clean, "trace": step("output_guard", "cleaned" if notes else "ok", "; ".join(notes))}
 
     def direct_answer(self, state: AgentState) -> dict:
         answer = self.llm.generate_text(prompts.DIRECT.format(question=state["question"]))
@@ -176,11 +202,12 @@ class AgentNodes:
     # --- decisions (edges) -------------------------------------------------
     @staticmethod
     def after_guard(state: AgentState) -> str:
-        return "blocked_answer" if state["blocked_reason"] else "route_question"
+        return "blocked_answer" if state["blocked_reason"] else "guard_topic"
 
     @staticmethod
-    def after_router(state: AgentState) -> str:
-        return "retrieve_kb" if state["route"] == "kb" else "direct_answer"
+    def after_topic(state: AgentState) -> str:
+        return {"company": "retrieve_kb", "greeting": "direct_answer", "unsafe": "blocked_answer"}.get(
+            state["topic"], "off_topic_answer")
 
     @staticmethod
     def after_grade_kb(state: AgentState) -> str:
@@ -194,5 +221,5 @@ class AgentNodes:
         return "answer_insufficient"
 
     @staticmethod
-    def after_fact_check(state: AgentState) -> str:
-        return "finish" if state["grounded"] == "grounded" else "answer_insufficient"
+    def after_judge(state: AgentState) -> str:
+        return "guard_answer" if state["judge"] and state["judge"]["passed"] else "answer_insufficient"

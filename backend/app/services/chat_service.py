@@ -6,7 +6,7 @@ import time
 from app.agents.graph import build_graph
 from app.agents.nodes import LLM, AgentNodes, Retriever, WebSearch, cited_ids
 from app.agents.state import AgentState, new_state
-from app.schemas.chat import ChatResponse, Citation, TraceStepOut
+from app.schemas.chat import ChatResponse, Citation, JudgeOut, TraceStepOut
 
 logger = logging.getLogger(__name__)
 
@@ -52,6 +52,7 @@ class ChatService:
             citations=build_citations(state),
             trace=[TraceStepOut(**s) for s in state["trace"]],
             grounded=state["grounded"] or None,
+            judge=JudgeOut(**state["judge"]) if state["judge"] else None,
             rewrites=state["retry_count"],
             latency_ms=latency_ms,
         )

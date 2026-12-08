@@ -58,3 +58,38 @@ def evidence_block(evidence_id: int, kind: str, label: str, text: str) -> str:
     """One numbered evidence item inside tags; the text cannot close its own tag."""
     safe_text = (text or "").replace("</evidence", "&lt;/evidence")
     return f'<evidence id="{evidence_id}" type="{kind}" source="{escape(label, quote=True)}">\n{safe_text}\n</evidence>'
+
+
+# --- output guardrail --------------------------------------------------------
+_SECRET_RE = _REDACTIONS[0][0]  # API keys and tokens
+_PASSWORD_RE = re.compile(r"(?i)\b(password|passwd|pwd)\s*[:=]\s*\S+")
+_LEAK_MARKERS = ("Security rules (always follow)", "<evidence", "</evidence")
+_CITE_MARK_RE = re.compile(r"\[(\d+)\]")
+
+
+def guard_output(answer: str, evidence_ids: set[int]) -> tuple[str, list[str], bool]:
+    """Clean an answer before anyone sees it.
+
+    Returns (clean answer, notes about what changed, leaked). leaked=True means the answer
+    exposed the assistant's own rules or raw evidence and must not be shown at all.
+    """
+    if any(marker in answer for marker in _LEAK_MARKERS):
+        return answer, ["answer exposed internal instructions"], True
+    notes: list[str] = []
+    clean, secrets = _SECRET_RE.subn("[REDACTED]", answer)
+    clean, passwords = _PASSWORD_RE.subn(lambda m: f"{m.group(1)}: [REDACTED]", clean)
+    if secrets + passwords:
+        notes.append(f"hid {secrets + passwords} secret(s)")
+    bad = 0
+
+    def keep_real(m: re.Match) -> str:
+        nonlocal bad
+        if int(m.group(1)) in evidence_ids:
+            return m.group(0)
+        bad += 1
+        return ""
+
+    clean = _CITE_MARK_RE.sub(keep_real, clean)
+    if bad:
+        notes.append(f"removed {bad} citation(s) to sources that don't exist")
+    return clean, notes, False

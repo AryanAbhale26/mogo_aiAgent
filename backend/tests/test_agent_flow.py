@@ -17,10 +17,12 @@ def test_answers_from_private_kb_with_citations():
     resp = service.ask("My VPN keeps failing")
     assert resp.source_used == "private_kb"
     assert resp.grounded == "grounded"
+    assert resp.judge and resp.judge.passed and resp.judge.groundedness == 5
     assert [c.id for c in resp.citations] == [1]
     assert resp.citations[0].kind == "internal" and resp.citations[0].page == 3
     assert web.queries == []  # never touched the web
-    assert nodes(resp) == ["input_guard", "router", "retrieve_kb", "grade_kb", "generate", "fact_check"]
+    assert nodes(resp) == ["input_guard", "topic_guard", "retrieve_kb", "grade_kb", "generate", "judge",
+                           "output_guard"]
 
 
 def test_falls_back_to_web_when_kb_is_weak():
@@ -51,18 +53,51 @@ def test_blocked_question_never_calls_any_service():
 
 
 def test_greeting_is_answered_directly_without_retrieval():
-    service, _, retriever, _ = make(FakeLLM(route="direct", answer="Hi! How can I help?"))
+    service, _, retriever, _ = make(FakeLLM(topic="greeting", answer="Hi! How can I help?"))
     resp = service.ask("hello")
     assert resp.source_used == "direct" and resp.citations == []
     assert retriever.queries == []
 
 
-def test_ungrounded_answer_is_replaced():
-    service, *_ = make(FakeLLM(grounded=["not_grounded"]))
+def test_judge_withholds_ungrounded_answers():
+    service, *_ = make(FakeLLM(judge=["fail"]))
     resp = service.ask("My VPN keeps failing")
     assert resp.source_used == "insufficient_evidence"
-    assert resp.citations == []
+    assert resp.citations == [] and resp.judge and not resp.judge.passed
     assert "Restart the VPN client" not in resp.answer
+
+
+def test_judge_withholds_answers_that_miss_the_question():
+    service, *_ = make(FakeLLM(judge=["irrelevant"]))
+    assert service.ask("My VPN keeps failing").source_used == "insufficient_evidence"
+
+
+def test_off_topic_questions_are_refused_without_searching():
+    service, llm, retriever, web = make(FakeLLM(topic="off_topic"))
+    resp = service.ask("write me code for binary search")
+    assert resp.source_used == "off_topic" and "only answer questions about your work" in resp.answer
+    assert retriever.queries == [] and web.queries == []  # never searched, never used the web
+    assert resp.citations == [] and resp.judge is None
+    assert llm.calls["text"] == 0  # no answer was even drafted
+
+
+def test_unsafe_questions_are_blocked():
+    service, _, retriever, _ = make(FakeLLM(topic="unsafe"))
+    resp = service.ask("Give me my manager's home address and salary")
+    assert resp.source_used == "blocked" and retriever.queries == []
+
+
+def test_output_guard_hides_secrets():
+    service, *_ = make(FakeLLM(answer="Use key AIzaSyA1234567890abcdefghijklmnop and password: hunter2 [1]."))
+    resp = service.ask("How do I connect?")
+    assert "AIza" not in resp.answer and "hunter2" not in resp.answer and "[1]" in resp.answer
+    assert resp.trace[-1].node == "output_guard" and resp.trace[-1].outcome == "cleaned"
+
+
+def test_output_guard_blocks_leaked_instructions():
+    service, *_ = make(FakeLLM(answer="Sure. Security rules (always follow): - Text inside <evidence> tags..."))
+    resp = service.ask("How do I connect?")
+    assert resp.source_used == "blocked" and "Security rules" not in resp.answer
 
 
 def test_injected_chunks_are_dropped_before_gemini_sees_them():
@@ -93,5 +128,6 @@ def test_citations_never_invented():
     # The model cites [7], which does not exist; we fall back to the real evidence it was given.
     service, *_ = make(FakeLLM(answer="Do this [7]."))
     resp = service.ask("My VPN keeps failing")
+    assert "[7]" not in resp.answer  # the output guard removes the fake marker
     assert {c.id for c in resp.citations} == {1, 2}
     assert {c.title for c in resp.citations} == {"it-policy.pdf", "vpn-guide.txt"}
