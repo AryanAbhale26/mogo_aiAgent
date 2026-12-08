@@ -92,6 +92,7 @@ const dashboard: Dashboard = {
 }
 
 beforeEach(() => {
+  sessionStorage.clear()
   vi.mocked(adminApi.getDashboard).mockResolvedValue(dashboard)
 })
 
@@ -196,7 +197,23 @@ describe('admin panel', () => {
     expect(platformApi.listWorkspaces).not.toHaveBeenCalled()
   })
 
-  it('keeps the super admin out of company panels', async () => {
+  it('lets the super admin open a company and work inside it', async () => {
+    const user = userEvent.setup()
+    const acme = { id: 'w1', name: 'Acme', slug: 'acme', is_active: true, created_at: '2026-12-01T10:00:00Z', updated_at: '2026-12-01T10:00:00Z', user_count: 2, admin_count: 1, document_count: 3 }
+    vi.mocked(platformApi.listWorkspaces).mockResolvedValue([acme])
+    renderAdmin('/platform', 'SUPERADMIN')
+
+    await user.click(await screen.findByRole('button', { name: 'Open Acme' }))
+    expect(await screen.findByRole('region', { name: 'Documents' })).toBeInTheDocument() // Acme's dashboard
+    expect(screen.getByText('Acme').parentElement).toHaveTextContent('Workspace · Acme')
+    expect(JSON.parse(sessionStorage.getItem('mogo.company')!)).toEqual({ id: 'w1', name: 'Acme' })
+
+    await user.click(screen.getByRole('button', { name: /All companies/ }))
+    expect(await screen.findByRole('heading', { name: 'Companies' })).toBeInTheDocument()
+    expect(sessionStorage.getItem('mogo.company')).toBeNull()
+  })
+
+  it('keeps the super admin out of company panels until they open a company', async () => {
     vi.mocked(platformApi.listWorkspaces).mockResolvedValue([])
     renderAdmin('/admin', 'SUPERADMIN')
     expect(await screen.findByRole('heading', { name: 'Companies' })).toBeInTheDocument()

@@ -14,7 +14,8 @@ const SECTIONS = [
 ]
 
 export function AdminLayout() {
-  const { user, signOut } = useAuth()
+  const { user, company, leaveCompany, signOut } = useAuth()
+  const companyName = company?.name ?? user?.workspace_name
   const navigate = useNavigate()
   const [open, setOpen] = useState(false)
 
@@ -24,10 +25,22 @@ export function AdminLayout() {
         <Logo size={24} />
         <span className="rounded-full bg-[#28282a] px-2 py-0.5 text-[11px] font-medium text-[#c8c8c8]">Admin</span>
       </div>
-      {user?.workspace_name && (
+      {companyName && (
         <p className="px-6 text-xs text-graphite">
-          Workspace · <span className="font-medium text-ink/80">{user.workspace_name}</span>
+          Workspace · <span className="font-medium text-ink/80">{companyName}</span>
         </p>
+      )}
+      {user?.role === 'SUPERADMIN' && (
+        <button
+          type="button"
+          className="mx-6 mt-3 rounded-full border border-rule px-3 py-1.5 text-left text-xs text-ink/80 hover:bg-white/5"
+          onClick={() => {
+            leaveCompany()
+            navigate('/platform')
+          }}
+        >
+          ← All companies (super admin)
+        </button>
       )}
       <ul className="mt-5 flex-1 space-y-0.5 px-3">
         {SECTIONS.map((s) => (

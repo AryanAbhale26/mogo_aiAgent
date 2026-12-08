@@ -28,8 +28,14 @@ export class ApiError extends Error {
  *   app is told the session is over and shows the sign-in page.
  */
 let accessToken: string | null = null
+// The company the super admin is working inside (sent as X-Workspace-Id). Ignored by the server for others.
+let activeCompany: string | null = null
 let onSessionLost: (() => void) | null = null
 let refreshing: Promise<TokenResponse | null> | null = null
+
+export function setActiveCompany(workspaceId: string | null): void {
+  activeCompany = workspaceId
+}
 
 export function setSessionLostHandler(handler: (() => void) | null): void {
   onSessionLost = handler
@@ -89,6 +95,7 @@ export async function authedResponse(path: string, init: RequestInit = {}, opts:
   const attempt = () => {
     const headers = new Headers(init.headers)
     if (accessToken) headers.set('Authorization', `Bearer ${accessToken}`)
+    if (activeCompany) headers.set('X-Workspace-Id', activeCompany)
     return send(path, { ...init, headers }, opts.timeoutMs ?? DEFAULT_TIMEOUT_MS, opts.signal)
   }
 

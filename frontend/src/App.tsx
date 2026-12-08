@@ -24,7 +24,7 @@ export default function App() {
       <Route path="/case-studies" element={<CaseStudiesPage />} />
       <Route path="/contact" element={<ContactPage />} />
       <Route path="/login" element={<LoginPage />} />
-      {/* Company employees and admins use the chat; the super admin has no company, so no chat. */}
+      {/* Company employees and admins use the chat; the super admin can too, inside a company they opened. */}
       <Route
         path="/portal"
         element={
