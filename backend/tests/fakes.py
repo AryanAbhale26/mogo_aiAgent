@@ -3,19 +3,21 @@
 from collections import defaultdict, deque
 
 from app.agents.models import KBChunk, WebResult
-from app.agents.state import EvidenceGrade, GroundednessGrade, RouteDecision
+from app.agents.state import EvidenceGrade, JudgeVerdict, TopicDecision
 
 
 class FakeLLM:
     """Returns scripted answers. Each structured schema has its own queue of replies."""
 
-    def __init__(self, *, route="kb", kb_grades=("good",), web_grades=("good",), grounded=("grounded",),
+    JUDGE_SCORES = {"pass": (5, 5, 5), "fail": (2, 5, 3), "irrelevant": (5, 2, 4)}
+
+    def __init__(self, *, topic="company", kb_grades=("good",), web_grades=("good",), judge=("pass",),
                  answer="Restart the VPN client [1].", rewrite="better query"):
-        self.route = route
+        self.topic = topic
         self.queues = {
             "kb": deque(kb_grades),
             "web": deque(web_grades),
-            GroundednessGrade: deque(grounded),
+            JudgeVerdict: deque(judge),
         }
         self.answer = answer
         self.rewrite = rewrite
@@ -25,13 +27,14 @@ class FakeLLM:
     def generate_structured(self, prompt, schema):
         self.prompts.append(prompt)
         self.calls[schema.__name__] += 1
-        if schema is RouteDecision:
-            return RouteDecision(route=self.route)
+        if schema is TopicDecision:
+            return TopicDecision(category=self.topic, reason="scripted")
         if schema is EvidenceGrade:
             key = "web" if "Web search evidence" in prompt else "kb"
             return EvidenceGrade(grade=self._next(key))
-        if schema is GroundednessGrade:
-            return GroundednessGrade(grade=self._next(GroundednessGrade))
+        if schema is JudgeVerdict:
+            grounded, relevant, cites = self.JUDGE_SCORES[self._next(JudgeVerdict)]
+            return JudgeVerdict(groundedness=grounded, relevance=relevant, citation_quality=cites, reason="scripted")
         raise AssertionError(f"unexpected schema {schema}")
 
     def _next(self, key):

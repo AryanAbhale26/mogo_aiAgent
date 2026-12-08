@@ -65,6 +65,7 @@ def add_assistant_message(db: Database, user_id: str, session_id: str, response:
         "trace": [t.model_dump() for t in response.trace],
         "source_used": response.source_used,
         "grounded": response.grounded,
+        "judge": response.judge.model_dump() if response.judge else None,
         "rewrites": response.rewrites,
         "latency_ms": response.latency_ms,
         "created_at": now,
@@ -87,7 +88,7 @@ def get_session(db: Database, user_id: str, session_id: str, *, message_limit: i
         StoredMessage(
             id=str(m["_id"]), role=m["role"], content=m["content"], citations=m.get("citations", []),
             trace=m.get("trace", []), source_used=m.get("source_used"), grounded=m.get("grounded"),
-            latency_ms=m.get("latency_ms"), created_at=as_utc(m["created_at"]),
+            judge=m.get("judge"), latency_ms=m.get("latency_ms"), created_at=as_utc(m["created_at"]),
         )
         for m in cursor
     ]
