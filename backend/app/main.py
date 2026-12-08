@@ -13,7 +13,7 @@ from app.database.indexes import ensure_indexes
 from app.evals.service import recover_interrupted_runs
 from app.ingestion.pipeline import recover_interrupted_jobs
 from app.services.chat_service import ChatService
-from app.services.workspace_service import migrate_to_workspaces
+from app.services.workspace_service import migrate_platform_owner, migrate_to_workspaces
 from app.vectorstore.pinecone_client import KnowledgeBase
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
@@ -75,6 +75,8 @@ def create_app(
             moved_to = migrate_to_workspaces(app.state.db, settings.default_workspace_name)
             if moved_to:
                 logger.warning("Moved existing data into workspace %s (one-time upgrade)", moved_to)
+            if migrate_platform_owner(app.state.db):
+                logger.warning("The platform owner account is now the SUPERADMIN (one-time upgrade)")
             recover_interrupted_runs(app.state.db)
             recovered = recover_interrupted_jobs(app.state.db)
             if recovered:

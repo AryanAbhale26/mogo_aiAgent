@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from 'react'
 import { Navigate, useLocation, useNavigate } from 'react-router'
+import { homeFor } from '../../auth/home'
 import { useAuth } from '../../auth/useAuth'
 import { ApiError } from '../../services/api'
 import { SiteLayout } from '../landing/SiteLayout'
@@ -9,10 +10,6 @@ const delay = (d: string) => ({ '--d': d }) as React.CSSProperties
 function safeDestination(from: unknown): string | null {
   // only send people to pages inside this app
   return typeof from === 'string' && from.startsWith('/') && !from.startsWith('//') && from !== '/login' ? from : null
-}
-
-function homeFor(role: string): string {
-  return role === 'ADMIN' ? '/admin' : '/portal'
 }
 
 export function LoginPage() {

@@ -63,10 +63,10 @@ def workspace(db, name="Acme"):
     return str((found or workspace_service.create(db, name))["_id"])
 
 
-def add_user(db, email="emp@example.com", role="EMPLOYEE", name="Test User", active=True, ws="Acme",
-             owner=False):
-    user = user_service.create_user(db, name=name, email=email, password=PASSWORD, role=role,
-                                    workspace_id=workspace(db, ws), is_platform_owner=owner)
+def add_user(db, email="emp@example.com", role="EMPLOYEE", name="Test User", active=True, ws="Acme"):
+    """A company user; role="SUPERADMIN" makes Mogo's operator, who belongs to no company."""
+    wid = None if role == "SUPERADMIN" else workspace(db, ws)
+    user = user_service.create_user(db, name=name, email=email, password=PASSWORD, role=role, workspace_id=wid)
     if not active:
         db.users.update_one({"_id": user["_id"]}, {"$set": {"is_active": False}})
     return user

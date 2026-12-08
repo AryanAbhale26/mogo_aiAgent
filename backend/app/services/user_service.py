@@ -32,15 +32,14 @@ def to_out(doc: dict, workspace_name: str | None = None) -> UserOut:
         created_at=as_utc(doc["created_at"]),
         updated_at=as_utc(doc["updated_at"]),
         last_login_at=as_utc(doc["last_login_at"]) if doc.get("last_login_at") else None,
-        workspace_id=doc["workspace_id"],
+        workspace_id=doc.get("workspace_id"),
         workspace_name=workspace_name,
-        is_platform_owner=bool(doc.get("is_platform_owner")),
     )
 
 
 def to_out_with_workspace(db: Database, doc: dict) -> UserOut:
     ws = db.workspaces.find_one({"_id": ObjectId(doc["workspace_id"])}, {"name": 1}) if ObjectId.is_valid(
-        doc.get("workspace_id", "")) else None
+        doc.get("workspace_id") or "") else None
     return to_out(doc, ws["name"] if ws else None)
 
 
@@ -61,12 +60,13 @@ def get_by_email(db: Database, email: str) -> dict | None:
     return db.users.find_one({"email": normalize_email(email)})
 
 
-def create_user(db: Database, *, name: str, email: str, password: str, role: str, workspace_id: str,
-                is_platform_owner: bool = False) -> dict:
+def create_user(db: Database, *, name: str, email: str, password: str, role: str,
+                workspace_id: str | None) -> dict:
+    if (role == "SUPERADMIN") != (workspace_id is None):
+        raise ValueError("Only the SUPERADMIN has no workspace, and the SUPERADMIN never has one.")
     now = utcnow()
     doc = {
         "workspace_id": workspace_id,
-        "is_platform_owner": is_platform_owner,
         "name": name.strip(),
         "email": normalize_email(email),
         "password_hash": hash_password(password),

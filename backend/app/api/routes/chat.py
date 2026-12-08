@@ -4,7 +4,7 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 
 from app.agents.models import LLMBusyError
-from app.api.dependencies import DB, CurrentUser, chat_rate_limit, get_chat_service
+from app.api.dependencies import DB, CompanyUser, chat_rate_limit, get_chat_service
 from app.schemas.chat import ChatRequest, ChatTurnResponse, SessionDetail, SessionOut
 from app.schemas.common import Page
 from app.services import chat_history_service as history
@@ -21,7 +21,7 @@ NOT_FOUND = HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Convers
 def chat(
     body: ChatRequest,
     db: DB,
-    user: CurrentUser,
+    user: CompanyUser,
     service: Annotated[ChatService, Depends(get_chat_service)],
 ) -> ChatTurnResponse:
     user_id = str(user["_id"])
@@ -51,19 +51,19 @@ def chat(
 
 
 @router.get("/sessions", response_model=Page[SessionOut])
-def list_sessions(db: DB, user: CurrentUser, page: Annotated[int, Query(ge=1)] = 1,
+def list_sessions(db: DB, user: CompanyUser, page: Annotated[int, Query(ge=1)] = 1,
                   page_size: Annotated[int, Query(ge=1, le=100)] = 30) -> Page[SessionOut]:
     items, total = history.list_sessions(db, str(user["_id"]), page=page, page_size=page_size)
     return Page(items=items, total=total, page=page, page_size=page_size)
 
 
 @router.post("/sessions", response_model=SessionOut, status_code=status.HTTP_201_CREATED)
-def create_session(db: DB, user: CurrentUser) -> SessionOut:
+def create_session(db: DB, user: CompanyUser) -> SessionOut:
     return history.create_session(db, str(user["_id"]))
 
 
 @router.get("/sessions/{session_id}", response_model=SessionDetail)
-def get_session(session_id: str, db: DB, user: CurrentUser) -> SessionDetail:
+def get_session(session_id: str, db: DB, user: CompanyUser) -> SessionDetail:
     try:
         return history.get_session(db, str(user["_id"]), session_id)
     except history.SessionNotFound:
@@ -71,7 +71,7 @@ def get_session(session_id: str, db: DB, user: CurrentUser) -> SessionDetail:
 
 
 @router.delete("/sessions/{session_id}", status_code=status.HTTP_204_NO_CONTENT)
-def delete_session(session_id: str, db: DB, user: CurrentUser) -> None:
+def delete_session(session_id: str, db: DB, user: CompanyUser) -> None:
     try:
         history.delete_session(db, str(user["_id"]), session_id)
     except history.SessionNotFound:

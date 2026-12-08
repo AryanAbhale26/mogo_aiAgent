@@ -2,7 +2,7 @@ from datetime import datetime
 
 from pydantic import BaseModel, EmailStr, Field
 
-from app.schemas.common import Role
+from app.schemas.common import CompanyRole, Role
 
 
 class UserOut(BaseModel):
@@ -14,9 +14,8 @@ class UserOut(BaseModel):
     created_at: datetime
     updated_at: datetime
     last_login_at: datetime | None = None
-    workspace_id: str
+    workspace_id: str | None = None  # None only for the SUPERADMIN
     workspace_name: str | None = None
-    is_platform_owner: bool = False
 
 
 class LoginRequest(BaseModel):
@@ -35,10 +34,10 @@ class CreateUserRequest(BaseModel):
     name: str = Field(min_length=1, max_length=120)
     email: EmailStr
     password: str = Field(min_length=10, max_length=200)
-    role: Role = "EMPLOYEE"
+    role: CompanyRole = "EMPLOYEE"
 
 
 class UpdateUserRequest(BaseModel):
     name: str | None = Field(default=None, min_length=1, max_length=120)
-    role: Role | None = None
+    role: CompanyRole | None = None
     is_active: bool | None = None
