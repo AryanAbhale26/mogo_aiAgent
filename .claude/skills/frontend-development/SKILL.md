@@ -6,6 +6,7 @@ description: Develop the copilot web interface and its integration with the Fast
 # Frontend Development
 
 - Inspect the current UI, framework, design system, and API contract before editing.
+- Design for a sellable B2B SaaS product: support a clear landing/marketing experience, company-personalized RAG workspace, admin document ingestion panel, guardrail status indicators, and LLM judge/eval visibility.
 - Keep the interface accessible, responsive, keyboard navigable, and usable on mobile and desktop.
 - Separate presentation from API communication. Centralize the API base URL and request handling.
 - Show loading, empty, success, validation, and failure states. Do not silently discard errors.

@@ -6,7 +6,13 @@ description: Design, implement, evaluate, and secure the Enterprise IT Support A
 # Agentic RAG Development
 
 ## Purpose
-Build a reliable IT support copilot that answers from the internal knowledge base first, evaluates evidence, retries retrieval in a bounded way, and uses public web search only when internal evidence is insufficient.
+Build a commercial-grade, multi-tenant Agentic RAG platform that companies can adopt for their own personalized knowledge base. The system answers from the company's internal knowledge base first, enforces input/output guardrails, evaluates retrieval and generation quality with LLM judges and eval suites, retries retrieval in a bounded way, and uses public web search only when internal evidence is insufficient.
+
+## Company Personalization, Guardrails, Judges & Evals
+- **Company Personalization (Multi-Tenant Isolation)**: Scope vector retrieval (Pinecone namespaces/filters), prompts, branding, and policies to each company/tenant so one company never sees another company's documents.
+- **Guardrails**: Enforce pre-retrieval and post-generation guardrails—block prompt injections, enforce topic/policy boundaries, redact or block sensitive PII/secrets, and reject ungrounded claims.
+- **LLM Judges**: Use Google Gemini (`GEMINI_API_KEY`, `GEMINI_MODEL`) as the judge to score retrieval relevance, answer faithfulness/groundedness, and policy compliance before or alongside response delivery, logging scores to the audit trail.
+- **Evaluations (Evals)**: Maintain reproducible evaluation datasets (such as Appendix A in the NovaRetail KB) and automated eval pipelines measuring retrieval precision/recall, groundedness, citation accuracy, guardrail pass rates, and latency.
 
 ## Required workflow
 1. Read the existing RAG implementation, `gemini-integration/SKILL.md`, and project brief before changing architecture.

@@ -11,7 +11,7 @@
 
 ## Claude Code behavior
 
-- Treat `AGENTS.md` as the project-wide source of truth.
+- Treat `AGENTS.md` as the project-wide source of truth. Remember that this project is a **sellable B2B SaaS website/platform** where companies get a **personalized RAG system** with **guardrails**, **LLM judges**, and **automated evals** (with NovaRetail as the demo tenant).
 - At the beginning of every task, inspect the repository and Git status. Do not assume earlier context is still accurate.
 - Before a task involving a skill, read the matching `.claude/skills/<skill-name>/SKILL.md` file (for example `gemini-integration`, `agentic-rag`, `backend-development`, or `git-workflow`). For a task spanning multiple areas, read only the smallest relevant set of skills.
 - Explain the plan briefly before non-trivial edits. Do not ask for approval for harmless read-only inspection; do ask before destructive actions, cloud provisioning, deployments that change live resources, direct pushes to `main`, force-pushes, or paid services. Pushing your feature branch, opening its PR, merging it into `main`, and deleting the branch afterwards does not need approval.

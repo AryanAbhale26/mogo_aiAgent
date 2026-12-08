@@ -4,7 +4,9 @@ This file is the shared operating contract for Claude Code and other coding agen
 
 ## 1. Project mission
 
-Build a portfolio-quality Enterprise IT Support Agentic RAG Copilot for a fictional company. The copilot should prefer internal knowledge-base evidence, grade retrieval quality, retry with a bounded loop, use Tavily only when internal evidence is insufficient, and generate grounded answers with source attribution and an auditable decision trace.
+Build a portfolio-quality, **commercial-grade B2B SaaS Agentic RAG website and platform** that companies can purchase and adopt to get their own **personalized enterprise RAG system** — complete with **guardrails**, **LLM judges**, **automated evaluations (evals)**, **multi-tenant knowledge-base ingestion**, and **auditable decision traces** (demonstrated with NovaRetail Technologies Pvt. Ltd. as the flagship demo company).
+
+The copilot must prefer each company's internal knowledge-base evidence, grade retrieval quality, retry with a bounded loop, enforce input/output guardrails, evaluate answers with LLM judges and eval suites, use Tavily only when internal evidence is insufficient, and generate grounded answers with source attribution and an auditable decision trace.
 
 The project is also a hands-on DevOps portfolio demonstrating AWS, Linux, Docker, Kubernetes/kind, GitHub Actions, DevSecOps, GitOps/Argo CD, Terraform, Ansible, Prometheus, and Grafana.
 
