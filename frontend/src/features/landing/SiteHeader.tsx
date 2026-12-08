@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { Link, NavLink } from 'react-router'
+import { homeFor } from '../../auth/home'
 import { useAuth } from '../../auth/useAuth'
 import { LOGO_SRC, NAV_ITEMS } from './content'
 
@@ -31,7 +32,7 @@ function Logo() {
 function useAccountLink() {
   const { user } = useAuth()
   if (!user) return { to: '/login', label: 'Sign in' }
-  return { to: user.role === 'ADMIN' ? '/admin' : '/portal', label: 'Open Mogo' }
+  return { to: homeFor(user.role), label: 'Open Mogo' }
 }
 
 function DesktopNavigation() {

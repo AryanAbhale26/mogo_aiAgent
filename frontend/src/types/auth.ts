@@ -1,6 +1,8 @@
 // Mirrors backend/app/schemas/users.py. Keep the two in step.
 
-export type Role = 'ADMIN' | 'EMPLOYEE'
+// SUPERADMIN: Mogo's own operator (companies only). ADMIN: a company's admin. EMPLOYEE: chat only.
+export type Role = 'SUPERADMIN' | 'ADMIN' | 'EMPLOYEE'
+export type CompanyRole = Exclude<Role, 'SUPERADMIN'>
 
 export interface User {
   id: string
@@ -11,9 +13,8 @@ export interface User {
   created_at: string
   updated_at: string
   last_login_at: string | null
-  workspace_id: string
+  workspace_id: string | null
   workspace_name: string | null
-  is_platform_owner: boolean
 }
 
 export interface TokenResponse {

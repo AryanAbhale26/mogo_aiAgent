@@ -29,7 +29,6 @@ const session: TokenResponse = {
     last_login_at: null,
     workspace_id: 'w1',
     workspace_name: 'Acme',
-    is_platform_owner: false,
   },
 }
 

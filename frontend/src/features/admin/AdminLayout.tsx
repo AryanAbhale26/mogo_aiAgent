@@ -12,7 +12,6 @@ const SECTIONS = [
   { to: '/admin/audit', label: 'Audit logs' },
   { to: '/admin/settings', label: 'Settings' },
 ]
-const OWNER_SECTIONS = [{ to: '/admin/companies', label: 'Companies', end: false }]
 
 export function AdminLayout() {
   const { user, signOut } = useAuth()
@@ -31,7 +30,7 @@ export function AdminLayout() {
         </p>
       )}
       <ul className="mt-5 flex-1 space-y-0.5 px-3">
-        {[...SECTIONS, ...(user?.is_platform_owner ? OWNER_SECTIONS : [])].map((s) => (
+        {SECTIONS.map((s) => (
           <li key={s.to}>
             <NavLink
               to={s.to}

@@ -1,4 +1,5 @@
 import { Link } from 'react-router'
+import { homeFor } from '../../auth/home'
 import { useAuth } from '../../auth/useAuth'
 import { SiteLayout } from './SiteLayout'
 
@@ -29,7 +30,7 @@ function PublicPage({ title, lead, points }: { title: string; lead: string; poin
           ))}
         </dl>
         <div className="cta-wrap anim-pulse" style={delay('0.4s')}>
-          <Link to={!user ? '/login' : user.role === 'ADMIN' ? '/admin' : '/portal'} className="cta">
+          <Link to={!user ? '/login' : homeFor(user.role)} className="cta">
             {user ? 'Open Mogo' : 'Sign in'}
           </Link>
         </div>

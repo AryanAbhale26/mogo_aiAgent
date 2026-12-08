@@ -9,10 +9,11 @@ import { IngestionPage } from './features/admin/IngestionPage'
 import { SettingsPage } from './features/admin/SettingsPage'
 import { UploadPage } from './features/admin/UploadPage'
 import { UsersPage } from './features/admin/UsersPage'
-import { WorkspacesPage } from './features/admin/WorkspacesPage'
 import { LoginPage } from './features/auth/LoginPage'
 import { ChatPage } from './features/chat/ChatPage'
 import { LandingPage } from './features/landing/LandingPage'
+import { CompaniesPage } from './features/platform/CompaniesPage'
+import { PlatformLayout } from './features/platform/PlatformLayout'
 import { CaseStudiesPage, ContactPage, ProductPage } from './features/landing/PublicPages'
 
 export default function App() {
@@ -23,11 +24,11 @@ export default function App() {
       <Route path="/case-studies" element={<CaseStudiesPage />} />
       <Route path="/contact" element={<ContactPage />} />
       <Route path="/login" element={<LoginPage />} />
-      {/* Employees and admins both use the chat portal; the backend checks every request. */}
+      {/* Company employees and admins use the chat; the super admin has no company, so no chat. */}
       <Route
         path="/portal"
         element={
-          <RequireAuth>
+          <RequireAuth role={['ADMIN', 'EMPLOYEE']}>
             <ChatPage />
           </RequireAuth>
         }
@@ -49,8 +50,17 @@ export default function App() {
         <Route path="users" element={<UsersPage />} />
         <Route path="audit" element={<AuditLogsPage />} />
         <Route path="settings" element={<SettingsPage />} />
-        {/* Platform owner only; the page sends anyone else back, and the backend refuses them. */}
-        <Route path="companies" element={<WorkspacesPage />} />
+      </Route>
+      {/* Mogo's super admin only: companies and their admins. No company data lives here. */}
+      <Route
+        path="/platform"
+        element={
+          <RequireAuth role="SUPERADMIN">
+            <PlatformLayout />
+          </RequireAuth>
+        }
+      >
+        <Route index element={<CompaniesPage />} />
       </Route>
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
