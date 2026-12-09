@@ -88,7 +88,8 @@ jobs:
           severity: CRITICAL
       - name: Push ${{matrix.name}} image
         uses: docker/build-push-action@v6
-        with: context: ${{matrix.context}}
-        file: ${{matrix.dockerfile}}
-        push: true
-        tags: ${{ secrets.DOCKERHUB_USERNAME }}/mogo-${{ matrix.name }}:${{ github.sha }}
+        with:
+          context: ${{matrix.context}}
+          file: ${{matrix.dockerfile}}
+          push: true
+          tags: ${{ secrets.DOCKERHUB_USERNAME }}/mogo-${{ matrix.name }}:${{ github.sha }}
