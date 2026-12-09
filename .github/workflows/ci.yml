@@ -10,15 +10,13 @@ permissions:
   contents: read
 
 jobs:
-  # ---job 1: Test code & run Sonarcqube
-  test:
+  # --- Job 1a: Test Backend ---
+  test-backend:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout code
         uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
-      - name: set up python
+      - name: Set up Python
         uses: actions/setup-python@v5
         with:
           python-version: "3.11"
@@ -28,15 +26,30 @@ jobs:
           pip install -r requirements.txt
           pytest
 
-      - name: Set up nodes.jobs
+  # --- Job 1b: Build Frontend ---
+  test-frontend:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+      - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
           node-version: "20"
-      - name: build frontend
+      - name: Build frontend
         working-directory: frontend
         run: |
-          npm ci 
+          npm ci
           npm run build
+
+  # --- Job 1c: SonarCloud Scan ---
+  sonarcloud:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - name: SonarCloud Scan
         uses: SonarSource/sonarcloud-github-action@master
         env:
@@ -47,9 +60,9 @@ jobs:
             -Dsonar.projectKey=AryanAbhale26_mogo_aiAgent
             -Dsonar.organization=aryanabhale26
 
-  # job 2: Build, scan with trivy & push(in parallel via matrix)
+  # --- Job 2: Build, Scan with Trivy, & Push (in parallel via matrix) ---
   build-and-push:
-    needs: test
+    needs: [test-backend, test-frontend, sonarcloud]
     if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
     runs-on: ubuntu-latest
     strategy:
