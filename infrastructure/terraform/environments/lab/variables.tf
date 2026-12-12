@@ -17,3 +17,20 @@ variable "environment" {
     error_message = "environment must be lab, staging or prod."
   }
 }
+variable "vpc_cidr" {
+  description = "IP range for the lab vpc"
+  type        = string
+  default     = "10.20.0.0/16"
+
+}
+variable "public_subnet_cidr" {
+  description = "IP range for the lab's public subnet "
+  type        = string
+  default     = "10.20.1.0/24"
+
+}
+variable "availability_zone" {
+  description = "Availability zone for the lab subnet and server"
+  type        = string
+  default     = "ap-southeast-2a"
+}
