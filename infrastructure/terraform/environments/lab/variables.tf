@@ -34,3 +34,15 @@ variable "availability_zone" {
   type        = string
   default     = "ap-southeast-2a"
 }
+
+variable "allowed_ssh_cidr" {
+  description = "Your public IP with /32 set in terraform.tfvars"
+  type        = string
+
+}
+variable "web_ingress_cidr" {
+  description = "who may reach the website on the ports 80 and 443"
+  type        = string
+  default     = "0.0.0.0/0"
+
+}
