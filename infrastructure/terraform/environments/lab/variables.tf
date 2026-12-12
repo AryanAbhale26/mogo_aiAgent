@@ -46,3 +46,25 @@ variable "web_ingress_cidr" {
   default     = "0.0.0.0/0"
 
 }
+variable "instance_type" {
+  description = "EC2 size for the lab server (c7i-flex.large is free-tier eligible on newer accounts)"
+  type        = string
+  default     = "c7i-flex.large"
+}
+
+variable "root_volume_size" {
+  description = "Lab server disk size in GB"
+  type        = number
+  default     = 30
+}
+
+variable "key_name" {
+  description = "Existing EC2 key pair name for SSH; set it in terraform.tfvars"
+  type        = string
+}
+
+variable "ssh_private_key_path" {
+  description = "Where the key's private .pem file is on your computer (only used to print the SSH command)"
+  type        = string
+  default     = "~/.ssh/Practice.pem"
+}
