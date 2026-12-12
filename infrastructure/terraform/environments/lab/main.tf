@@ -15,3 +15,13 @@ module "security" {
   allowed_ssh_cidr = var.allowed_ssh_cidr
   web_ingress_cidr = var.web_ingress_cidr
 }
+module "compute" {
+  source = "../../modules/compute"
+
+  name_prefix       = local.name_prefix
+  subnet_id         = module.network.public_subnet_id
+  security_group_id = module.security.security_group_id
+  key_name          = var.key_name
+  instance_type     = var.instance_type
+  root_volume_size  = var.root_volume_size
+}

@@ -1,0 +1,14 @@
+# Copy this file to terraform.tfvars and fill in your values.
+# terraform.tfvars is git-ignored, so your IP never reaches GitHub.
+
+# Your public IP + /32. Find it with:
+#   (Invoke-RestMethod https://checkip.amazonaws.com).Trim()
+allowed_ssh_cidr = "203.0.113.10/32"
+
+# Name of an EC2 key pair you created in the AWS console (same region)
+key_name = "my-key-pair"
+
+# Optional overrides (defaults shown)
+# instance_type        = "c7i-flex.large"
+# root_volume_size     = 30
+# ssh_private_key_path = "~/.ssh/Practice.pem"
