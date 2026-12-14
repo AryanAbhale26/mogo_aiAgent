@@ -338,7 +338,7 @@ The company is **never taken from the request body**. It always comes from the s
 │   │   ├── evals/                ← default test questions, scoring and the eval runner
 │   │   ├── services/             ← business logic (users, auth, chat history, documents, audit, companies)
 │   │   ├── schemas/              ← request/response shapes (Pydantic)
-│   │   └── scripts/              ← command-line tools: create_admin, create_index, run_evals
+│   │   └── scripts/              ← command-line tools: create_admin, reset_password, create_index, run_evals
 │   └── tests/                    ← pytest suite with fake Gemini/Pinecone/Tavily
 │
 └── frontend/                     ← React + TypeScript (Vite)
@@ -436,7 +436,14 @@ The website forwards `/api`, `/health` and `/ready` to the backend container usi
 3. Click **Open** on it, go to **Upload** and add `sample-documents/NovaRetail_Enterprise_IT_Knowledge_Base.pdf`.
 4. Wait for **INDEXED**, then open the chat and ask: *"What is the minimum password length?"*
 
-**Forgot the super admin password?** It is never stored in readable form (only a bcrypt hash), so it can't be looked up. See [Known limitations](#known-limitations).
+**Forgot a password?** Passwords are stored only as bcrypt hashes, so they can't be looked up, but they can be reset. From `backend/`:
+
+```bash
+python -m app.scripts.reset_password --list   # shows the SUPERADMIN and ADMIN emails
+python -m app.scripts.reset_password          # asks for the email and a new password (10-72 characters)
+```
+
+The user is signed out everywhere, and the reset is recorded in the audit log.
 
 ---
 
@@ -531,7 +538,7 @@ This runs safety cases (prompt injection, off-topic questions, greetings) plus N
 - **The server's IP changes on every start**, so the site address changes too (no domain or Elastic IP yet).
 - **Image tags are updated by hand.** CI pushes new images, but the tag in `overlays/lab` is changed through a pull request, not automatically.
 - **No email alerts yet.** Alertmanager is installed but has no email receiver configured.
-- **No password reset.** There is no "forgot password" flow and no command to reset a password. A lost super admin password currently means fixing it directly in the database.
+- **No "forgot password" email yet.** Passwords are reset with the `reset_password` command (see [Try the demo](#4-try-the-demo)).
 
 ---
 
@@ -571,7 +578,8 @@ This runs safety cases (prompt injection, off-topic questions, greetings) plus N
 - [ ] Email notifications from Argo CD and Alertmanager
 - [ ] HTTPS with a domain name (cert-manager)
 - [ ] Prometheus metrics from the Mogo backend itself
-- [ ] Password reset command
+- [x] Password reset command
+- [ ] "Forgot password" email and reset page
 
 ---
 
