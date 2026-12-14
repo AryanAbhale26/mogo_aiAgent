@@ -9,4 +9,4 @@ docker_packages:
 docker_users:
   - ubuntu
 
-docker_arch: "{{ 'arm64' if ansible_architecture == 'aarch64' else 'amd64' }}"
+docker_arch: "{{ 'arm64' if ansible_facts['architecture'] == 'aarch64' else 'amd64' }}"

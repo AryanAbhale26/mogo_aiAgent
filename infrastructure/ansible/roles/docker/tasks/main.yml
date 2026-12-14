@@ -11,16 +11,26 @@
     dest: /etc/apt/keyrings/docker.asc
     mode: "0644"
 
+- name: Remove the old-style Docker source file
+  ansible.builtin.file:
+    path: /etc/apt/sources.list.d/docker.list
+    state: absent
+
 - name: Add Docker's package source
-  ansible.builtin.apt_repository:
-    repo: "deb [arch={{ docker_arch }} signed-by=/etc/apt/keyrings/docker.asc] https://download.docker.com/linux/ubuntu {{ ansible_distribution_release }} stable"
-    filename: docker
-    state: present
+  ansible.builtin.deb822_repository:
+    name: docker
+    types: deb
+    uris: https://download.docker.com/linux/ubuntu
+    suites: "{{ ansible_facts['distribution_release'] }}"
+    components: stable
+    architectures: "{{ docker_arch }}"
+    signed_by: /etc/apt/keyrings/docker.asc
 
 - name: Install Docker
   ansible.builtin.apt:
     name: "{{ docker_packages }}"
     state: present
+    update_cache: true
 
 - name: Rotate container logs so they can't fill the disk
   ansible.builtin.copy:
