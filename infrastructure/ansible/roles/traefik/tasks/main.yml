@@ -1,0 +1,49 @@
+---
+# Installs the Traefik ingress controller into the kind cluster with Helm.
+# The settings live in deployment/helm-values/traefik.yaml (written by hand).
+
+- name: Create the folder for Helm values files
+  ansible.builtin.file:
+    path: "{{ traefik_values_dir }}"
+    state: directory
+    owner: ubuntu
+    group: ubuntu
+    mode: "0750"
+
+- name: Copy the Traefik values file from deployment/helm-values
+  ansible.builtin.copy:
+    src: "{{ traefik_values_src }}"
+    dest: "{{ traefik_values_dir }}/traefik.yaml"
+    owner: ubuntu
+    group: ubuntu
+    mode: "0640"
+
+- name: Add the Traefik Helm chart repository
+  kubernetes.core.helm_repository:
+    name: traefik
+    repo_url: https://traefik.github.io/charts
+  become: false
+
+- name: Install or upgrade Traefik (pinned chart version)
+  kubernetes.core.helm:
+    name: traefik
+    chart_ref: traefik/traefik
+    chart_version: "{{ traefik_chart_version }}"
+    release_namespace: "{{ traefik_namespace }}"
+    create_namespace: true
+    update_repo_cache: true
+    values_files:
+      - "{{ traefik_values_dir }}/traefik.yaml"
+    wait: true
+    timeout: 5m
+  become: false
+
+- name: Check Traefik is running
+  ansible.builtin.command: kubectl get pods -n {{ traefik_namespace }} -o wide
+  become: false
+  register: traefik_pods
+  changed_when: false
+
+- name: Show the Traefik pods
+  ansible.builtin.debug:
+    msg: "{{ traefik_pods.stdout_lines }}"

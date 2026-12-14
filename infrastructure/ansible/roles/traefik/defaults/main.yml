@@ -1,0 +1,6 @@
+---
+# Pinned chart version: bump on purpose, never "latest".
+traefik_chart_version: "43.2.0"
+traefik_namespace: traefik
+traefik_values_src: /deployment/helm-values/traefik.yaml
+traefik_values_dir: /home/ubuntu/helm-values
