@@ -334,6 +334,8 @@ cp .env.example .env
 
 Never commit `.env`. Git already ignores it.
 
+> Running Mogo on the AWS Kubernetes lab instead of your laptop? Follow **[LAB-SETUP.md](LAB-SETUP.md)**.
+
 ### 2. Backend
 
 ```bash
@@ -435,11 +437,15 @@ This runs safety cases (prompt injection, off-topic questions, greetings) plus N
 
 **DevOps phase:**
 
-- [ ] Dockerfiles for backend and frontend
-- [ ] GitHub Actions CI (tests, Trivy, SonarCloud, image publish)
-- [ ] Terraform (AWS EC2) and Ansible (Ubuntu setup)
-- [ ] kind Kubernetes + Kustomize + Argo CD (GitOps)
-- [ ] Prometheus + Grafana monitoring
+- [x] Dockerfiles for backend and frontend
+- [x] GitHub Actions CI (tests, Trivy, SonarCloud, image publish)
+- [x] Terraform (AWS EC2) and Ansible (Ubuntu setup)
+- [x] kind Kubernetes + Kustomize + Argo CD (GitOps)
+- [x] Prometheus + Grafana monitoring
+- [ ] Argo CD and Alertmanager email notifications
+- [ ] CI updates image tags in Git automatically (full GitOps loop)
+
+To build, use and delete the AWS lab step by step, see **[LAB-SETUP.md](LAB-SETUP.md)**.
 
 ---
 
