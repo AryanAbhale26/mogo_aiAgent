@@ -1,0 +1,9 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - ../../base
+images:
+  - name: aryanabhale/mogo-backend
+    newTag: 76dacf4f067fc0f18d7838c18567274e2ab3eba8
+  - name: aryanabhale/mogo-frontend
+    newTag: 76dacf4f067fc0f18d7838c18567274e2ab3eba8
