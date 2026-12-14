@@ -57,3 +57,5 @@ desktop.ini
 .idea/
 *.swp
 *.swo
+
+infrastructure/ansible/inventory/lab.ini
