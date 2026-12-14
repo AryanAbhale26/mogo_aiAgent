@@ -8,3 +8,4 @@
     - kind_cluster
     - traefik
     - argocd
+    - monitoring

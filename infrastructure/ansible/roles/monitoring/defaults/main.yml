@@ -1,0 +1,6 @@
+---
+# Pinned chart version: bump on purpose, never "latest".
+monitoring_chart_version: "96.2.1"
+monitoring_namespace: monitoring
+monitoring_values_src: /deployment/helm-values/monitoring.yml
+monitoring_values_dir: /home/ubuntu/helm-values
