@@ -155,7 +155,8 @@ The backend reads its API keys from a Kubernetes **Secret** named
 > **Before you copy `.env`:** the lab has no HTTPS. Make sure `APP_ENV` is
 > **not** `production`. In production mode the backend marks login cookies as
 > HTTPS-only, and logins over plain HTTP silently fail. Set
-> `FRONTEND_URL=http://<SERVER_IP>`.
+> `FRONTEND_URL=http://<SERVER_IP>`: the "forgot password" emails link to it.
+> The `SMTP_*` lines (Gmail app password) come along with the rest of `.env`.
 
 ```powershell
 # 1. Copy .env to the server (kubectl runs there, not on your laptop)

@@ -143,14 +143,18 @@ MIN_PASSWORD_CHARS = 10
 MAX_PASSWORD_BYTES = 72  # bcrypt can't hash anything longer
 
 
+def check_new_password(password: str) -> None:
+    if len(password) < MIN_PASSWORD_CHARS:
+        raise UserError(f"The password must be at least {MIN_PASSWORD_CHARS} characters.")
+    if len(password.encode("utf-8")) > MAX_PASSWORD_BYTES:
+        raise UserError(f"The password must be at most {MAX_PASSWORD_BYTES} bytes.")
+
+
 def set_password(db: Database, *, email: str, new_password: str) -> dict:
     """Give the user with this email a new password and sign them out everywhere.
 
-    Used by the reset_password command for a forgotten password (there is no email reset flow)."""
-    if len(new_password) < MIN_PASSWORD_CHARS:
-        raise UserError(f"The password must be at least {MIN_PASSWORD_CHARS} characters.")
-    if len(new_password.encode("utf-8")) > MAX_PASSWORD_BYTES:
-        raise UserError(f"The password must be at most {MAX_PASSWORD_BYTES} bytes.")
+    Used by the reset_password command and the "forgot password" email flow."""
+    check_new_password(new_password)
     user = get_by_email(db, email)
     if user is None:
         raise UserError("No user with this email.", 404)

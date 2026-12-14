@@ -333,7 +333,7 @@ The company is **never taken from the request body**. It always comes from the s
 │   │   │   ├── state.py          ←   data passed between steps
 │   │   │   └── models.py         ←   connects Gemini, Pinecone and Tavily to the agent
 │   │   ├── ingestion/            ← file checks, text extraction, chunking, pipeline
-│   │   ├── integrations/         ← Gemini chat, Gemini embeddings, Tavily clients
+│   │   ├── integrations/         ← Gemini chat, Gemini embeddings, Tavily, email (SMTP) clients
 │   │   ├── vectorstore/          ← Pinecone client and index helpers
 │   │   ├── evals/                ← default test questions, scoring and the eval runner
 │   │   ├── services/             ← business logic (users, auth, chat history, documents, audit, companies)
@@ -356,7 +356,7 @@ The company is **never taken from the request body**. It always comes from the s
         ├── components/           ← shared Sidebar and Logo
         └── features/
             ├── landing/          ← public marketing site
-            ├── auth/             ← login page
+            ├── auth/             ← login, forgot-password and reset-password pages
             ├── chat/             ← chat screen, answers, citations, step trace
             ├── admin/            ← company admin: dashboard, documents, upload, users, audit
             └── platform/         ← super admin: companies console
@@ -371,7 +371,7 @@ Interactive docs are at **http://localhost:8000/docs** while the backend is runn
 | Area | Prefix | Who | Main endpoints |
 |---|---|---|---|
 | Health | `/health`, `/ready` | Anyone | Is the app alive? Are the database, agent and document index ready? |
-| Auth | `/api/auth` | Anyone / signed in | `login`, `refresh`, `logout`, `me` |
+| Auth | `/api/auth` | Anyone / signed in | `login`, `refresh`, `logout`, `me`, `forgot-password`, `reset-password` |
 | Chat | `/api/chat` | Company members (and super admin inside a company) | Ask a question, list/open/delete conversations |
 | Admin | `/api/admin` | Company admin (or super admin inside a company) | `dashboard`, `users`, `audit-logs`, `documents`, `ingestion-jobs`, `settings` |
 | Evals | `/api/admin/evals` | Company admin | Manage test `cases`, start and view `runs` |
@@ -436,7 +436,9 @@ The website forwards `/api`, `/health` and `/ready` to the backend container usi
 3. Click **Open** on it, go to **Upload** and add `sample-documents/NovaRetail_Enterprise_IT_Knowledge_Base.pdf`.
 4. Wait for **INDEXED**, then open the chat and ask: *"What is the minimum password length?"*
 
-**Forgot a password?** Passwords are stored only as bcrypt hashes, so they can't be looked up, but they can be reset. From `backend/`:
+**Forgot a password?** Click **Forgot password?** on the sign-in page. Mogo emails a one-time link (valid 30 minutes) to set a new one. This needs the `SMTP_*` settings in `.env`; with Gmail, use an [app password](https://myaccount.google.com/apppasswords), never your real password. The link points at `FRONTEND_URL`, so set that to the address people open (for example `http://localhost:3000` with Docker Compose).
+
+Without email, an operator can reset any password from `backend/`:
 
 ```bash
 python -m app.scripts.reset_password --list   # shows the SUPERADMIN and ADMIN emails
@@ -510,7 +512,8 @@ This runs safety cases (prompt injection, off-topic questions, greetings) plus N
 - **No public sign-up.** Accounts are created only by an admin or the super admin.
 - **The backend enforces every permission.** Hiding a button in the UI is never the only protection.
 - Passwords are hashed with **bcrypt**. Access tokens are short-lived and kept in memory, not in browser storage. Refresh tokens are one-time-use and stored only as hashes.
-- Login and chat are **rate-limited**.
+- Login, chat and password-reset requests are **rate-limited**.
+- **Password reset links** work once, expire after 30 minutes, and are stored only as hashes. The "send me a link" answer is the same whether or not the email has an account, so nobody can use it to find out who has one. Setting a new password signs the user out everywhere.
 - Uploaded documents, web pages and search results are treated as **untrusted data**. They are wrapped in `<evidence>` tags, and the AI is told never to follow instructions inside them.
 - Personal data (emails, phones, IPs) is hidden before it is sent to the AI. Secrets are scrubbed from answers.
 - Suspending a company signs out all its people at once.
@@ -538,7 +541,7 @@ This runs safety cases (prompt injection, off-topic questions, greetings) plus N
 - **The server's IP changes on every start**, so the site address changes too (no domain or Elastic IP yet).
 - **Image tags are updated by hand.** CI pushes new images, but the tag in `overlays/lab` is changed through a pull request, not automatically.
 - **No email alerts yet.** Alertmanager is installed but has no email receiver configured.
-- **No "forgot password" email yet.** Passwords are reset with the `reset_password` command (see [Try the demo](#4-try-the-demo)).
+- **Reset emails come from one Gmail account** over SMTP. Gmail allows about 500 emails a day and may put the first ones in spam. A real email service (SES, SendGrid) would be the production choice.
 
 ---
 
@@ -579,7 +582,7 @@ This runs safety cases (prompt injection, off-topic questions, greetings) plus N
 - [ ] HTTPS with a domain name (cert-manager)
 - [ ] Prometheus metrics from the Mogo backend itself
 - [x] Password reset command
-- [ ] "Forgot password" email and reset page
+- [x] "Forgot password" email and reset page
 
 ---
 

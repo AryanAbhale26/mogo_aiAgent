@@ -134,6 +134,27 @@ export async function login(email: string, password: string): Promise<TokenRespo
   return body
 }
 
+/** Asks for a reset link by email. The answer is the same whether or not the email has an account. */
+export async function forgotPassword(email: string): Promise<string> {
+  const res = await send(
+    '/api/auth/forgot-password',
+    { method: 'POST', headers: JSON_HEADERS, body: JSON.stringify({ email }) },
+    DEFAULT_TIMEOUT_MS,
+  )
+  if (!res.ok) throw new ApiError(await readError(res), res.status)
+  return ((await res.json()) as { detail: string }).detail
+}
+
+/** Sets a new password with the token from the reset email. */
+export async function resetPassword(token: string, newPassword: string): Promise<void> {
+  const res = await send(
+    '/api/auth/reset-password',
+    { method: 'POST', headers: JSON_HEADERS, body: JSON.stringify({ token, new_password: newPassword }) },
+    DEFAULT_TIMEOUT_MS,
+  )
+  if (!res.ok) throw new ApiError(await readError(res), res.status)
+}
+
 /** Ends the session on the server. Always clears the local token, even if the server can't be reached. */
 export async function logout(): Promise<void> {
   const headers = new Headers()

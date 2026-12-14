@@ -1,7 +1,7 @@
 from typing import Annotated
 
 import jwt
-from fastapi import APIRouter, Cookie, Depends, HTTPException, Request, Response, status
+from fastapi import APIRouter, BackgroundTasks, Cookie, Depends, HTTPException, Request, Response, status
 from fastapi.security import HTTPAuthorizationCredentials
 
 from app.api.dependencies import (
@@ -10,12 +10,22 @@ from app.api.dependencies import (
     CurrentUser,
     bearer,
     client_ip,
+    get_mailer,
     login_rate_limit,
+    password_reset_rate_limit,
 )
 from app.core.config import Settings
 from app.core.security import decode_access_token
-from app.schemas.users import LoginRequest, TokenResponse, UserOut
-from app.services import auth_service, user_service
+from app.integrations.email_client import Mailer
+from app.schemas.users import (
+    ForgotPasswordRequest,
+    LoginRequest,
+    MessageResponse,
+    ResetPasswordRequest,
+    TokenResponse,
+    UserOut,
+)
+from app.services import auth_service, password_reset_service, user_service
 
 router = APIRouter(prefix="/api/auth", tags=["auth"])
 
@@ -94,3 +104,28 @@ def logout(
 @router.get("/me", response_model=UserOut)
 def me(user: CurrentUser, db: DB) -> UserOut:
     return user_service.to_out_with_workspace(db, user)
+
+
+FORGOT_REPLY = "If an account uses this email, a reset link is on its way. Check your inbox and spam folder."
+
+
+@router.post("/forgot-password", response_model=MessageResponse, status_code=status.HTTP_202_ACCEPTED,
+             dependencies=[Depends(password_reset_rate_limit)])
+def forgot_password(body: ForgotPasswordRequest, request: Request, background: BackgroundTasks, db: DB,
+                    settings: AppSettings, mailer: Annotated[Mailer, Depends(get_mailer)]) -> MessageResponse:
+    """Always the same answer, so it can't be used to find out which emails have accounts."""
+    result = password_reset_service.request_reset(db, settings, email=body.email, ip=client_ip(request))
+    if result is not None:
+        user, token = result
+        background.add_task(password_reset_service.send_reset_email, mailer, settings,
+                            to=user["email"], name=user["name"], token=token)
+    return MessageResponse(detail=FORGOT_REPLY)
+
+
+@router.post("/reset-password", status_code=status.HTTP_204_NO_CONTENT,
+             dependencies=[Depends(password_reset_rate_limit)])
+def reset_password(body: ResetPasswordRequest, db: DB) -> None:
+    try:
+        password_reset_service.reset_password(db, token=body.token, new_password=body.new_password)
+    except (password_reset_service.ResetError, user_service.UserError) as exc:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=exc.message) from None

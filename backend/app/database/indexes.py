@@ -16,6 +16,11 @@ def ensure_indexes(db: Database) -> None:
     db.refresh_tokens.create_index([("expires_at", ASCENDING)], expireAfterSeconds=0, name="expires_ttl")
     db.refresh_tokens.create_index([("user_id", ASCENDING)], name="user")
 
+    # "Forgot password" links: one-time, removed automatically once expired.
+    db.password_reset_tokens.create_index([("token_hash", ASCENDING)], unique=True, name="token_hash_unique")
+    db.password_reset_tokens.create_index([("expires_at", ASCENDING)], expireAfterSeconds=0, name="expires_ttl")
+    db.password_reset_tokens.create_index([("user_id", ASCENDING)], name="user")
+
     db.chat_sessions.create_index([("user_id", ASCENDING), ("updated_at", DESCENDING)], name="user_recent")
     db.chat_sessions.create_index([("user_id", ASCENDING), ("workspace_id", ASCENDING), ("updated_at", DESCENDING)],
                                   name="user_workspace_recent")

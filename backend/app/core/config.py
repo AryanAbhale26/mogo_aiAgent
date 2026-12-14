@@ -78,6 +78,22 @@ class Settings(BaseSettings):
     jwt_refresh_token_expire_minutes: int = 60 * 24 * 7
     login_rate_limit_per_minute: int = 10
 
+    # Outgoing email, used for "forgot password" links. With Gmail: smtp.gmail.com:587,
+    # SMTP_USERNAME = the Gmail address, SMTP_PASSWORD = a 16-character app password.
+    # Without SMTP_USERNAME/SMTP_PASSWORD no email is sent (the backend log says so).
+    smtp_host: str = "smtp.gmail.com"
+    smtp_port: int = 587
+    smtp_username: str | None = None
+    smtp_password: SecretStr | None = None
+    smtp_from: str | None = None  # defaults to SMTP_USERNAME
+    smtp_timeout_seconds: float = 15
+    password_reset_expire_minutes: int = 30
+    password_reset_rate_limit_per_minute: int = 5
+
+    @property
+    def email_configured(self) -> bool:
+        return bool(self.smtp_username and self.smtp_password and self.smtp_password.get_secret_value())
+
     @property
     def is_production(self) -> bool:
         return self.app_env.lower() == "production"
