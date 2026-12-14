@@ -9,11 +9,11 @@ variable "vpc_id" {
 
 }
 variable "allowed_ssh_cidr" {
-  description = "the only IP range allowed to SSH  use your IP with /32"
+  description = "IP range allowed to SSH in; 0.0.0.0/0 allows any IP (login still needs the private key)"
   type        = string
   validation {
-    condition     = can(cidrhost(var.allowed_ssh_cidr, 0)) && var.allowed_ssh_cidr != "0.0.0.0/0"
-    error_message = "allowed_ssh_cidr must be a valid CIDR like 203.0.113.10/32, and never 0.0.0.0/0."
+    condition     = can(cidrhost(var.allowed_ssh_cidr, 0))
+    error_message = "allowed_ssh_cidr must be a valid CIDR, like 203.0.113.10/32 or 0.0.0.0/0."
   }
 }
 variable "web_ingress_cidr" {

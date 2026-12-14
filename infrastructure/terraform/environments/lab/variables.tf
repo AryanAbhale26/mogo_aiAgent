@@ -36,7 +36,7 @@ variable "availability_zone" {
 }
 
 variable "allowed_ssh_cidr" {
-  description = "Your public IP with /32 set in terraform.tfvars"
+  description = "Who may SSH in: your IP with /32, or 0.0.0.0/0 for any IP; set it in terraform.tfvars"
   type        = string
 
 }
