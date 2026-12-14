@@ -6,7 +6,7 @@ Creates the security group (firewall) for the lab server.
 
 | Direction | Port    | Source                                                      | Purpose                                     |
 | --------- | ------- | ----------------------------------------------------------- | ------------------------------------------- |
-| Inbound   | 22      | `allowed_ssh_cidr` (admin IP only, `0.0.0.0/0` is rejected) | SSH                                         |
+| Inbound   | 22      | `allowed_ssh_cidr` (admin `/32`, or `0.0.0.0/0`; key-only login) | SSH                                    |
 | Inbound   | 80, 443 | `web_ingress_cidr`                                          | Website via the ingress controller          |
 | Outbound  | all     | `0.0.0.0/0`                                                 | Image pulls, package updates, external APIs |
 
@@ -18,7 +18,7 @@ Kubernetes API, Argo CD, Grafana and Prometheus are not opened; reach them throu
 | ------------------ | ------ | ---------------------------------------------- |
 | `name_prefix`      | string | Prefix for resource names                      |
 | `vpc_id`           | string | VPC to create the group in                     |
-| `allowed_ssh_cidr` | string | Admin IP range for SSH, e.g. `203.0.113.10/32` |
+| `allowed_ssh_cidr` | string | Who may SSH in, e.g. `203.0.113.10/32` or `0.0.0.0/0` |
 | `web_ingress_cidr` | string | Who can reach ports 80/443                     |
 
 ## Outputs

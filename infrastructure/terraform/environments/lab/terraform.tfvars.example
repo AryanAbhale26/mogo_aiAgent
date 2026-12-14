@@ -1,8 +1,9 @@
 # Copy this file to terraform.tfvars and fill in your values.
 # terraform.tfvars is git-ignored, so your IP never reaches GitHub.
 
-# Your public IP + /32. Find it with:
+# Who may SSH in. Safest: your public IP + /32. Find it with:
 #   (Invoke-RestMethod https://checkip.amazonaws.com).Trim()
+# Use "0.0.0.0/0" if your IP changes often (login still needs the private key).
 allowed_ssh_cidr = "203.0.113.10/32"
 
 # Name of an EC2 key pair you created in the AWS console (same region)

@@ -16,7 +16,7 @@ resource "aws_security_group" "server" {
 # IN: SSH only from your IP 
 resource "aws_vpc_security_group_ingress_rule" "ssh" {
   security_group_id = aws_security_group.server.id
-  description       = "SSH from admin IP"
+  description       = "SSH (key-based login only)"
   ip_protocol       = "tcp"
   from_port         = 22
   to_port           = 22
@@ -27,7 +27,7 @@ resource "aws_vpc_security_group_ingress_rule" "ssh" {
 resource "aws_vpc_security_group_ingress_rule" "web" {
   for_each          = local.web_ports
   security_group_id = aws_security_group.server.id
-  description       = "Web traffic ($(each.key))"
+  description       = "Web traffic (${each.key})"
   ip_protocol       = "tcp"
   from_port         = each.value
   to_port           = each.value
