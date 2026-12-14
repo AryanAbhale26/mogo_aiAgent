@@ -5,3 +5,4 @@
     - common
     - docker
     - k8s_tools
+    - kind_cluster

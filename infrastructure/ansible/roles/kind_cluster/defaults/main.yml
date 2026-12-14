@@ -1,0 +1,3 @@
+kind_cluster_name: mogo
+kind_config_src: /deployment/kind/kind-config.yaml
+kind_config_dir: /home/ubuntu/kind
