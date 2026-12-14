@@ -295,7 +295,7 @@ The company is **never taken from the request body**. It always comes from the s
 ├── .claude/skills/               ← step-by-step guides per topic (git, RAG, testing, …)
 ├── LAB-SETUP.md                  ← every command to build, use and delete the AWS lab
 ├── .env.example                  ← every setting, with no real secrets
-├── docker-compose.yml            ← builds and runs both images locally
+├── docker-compose.yml            ← builds and runs both images locally (website on :3000)
 ├── sample-documents/             ← NovaRetail demo knowledge base (PDF)
 ├── readme_Images/                ← diagrams and screenshots for docs
 ├── .github/workflows/ci.yml      ← tests, SonarCloud, build, Trivy scan, push to Docker Hub
@@ -344,6 +344,7 @@ The company is **never taken from the request body**. It always comes from the s
 └── frontend/                     ← React + TypeScript (Vite)
     ├── Dockerfile                ← builds the site, serves it with nginx on port 8080
     ├── nginx.conf
+    ├── nginx.compose.conf        ← adds the /api → backend rule, used only by docker-compose
     ├── package.json
     ├── vite.config.ts            ← dev server + /api proxy to the backend
     └── src/
@@ -416,6 +417,17 @@ cd frontend
 npm install
 npm run dev                           # opens http://localhost:5173
 ```
+
+### Or: run both containers with Docker Compose
+
+Instead of steps 2–3, this builds and runs the same images the lab uses:
+
+```bash
+docker compose up --build -d          # website: http://localhost:3000   API: http://localhost:8000
+docker compose down                   # stop
+```
+
+The website forwards `/api`, `/health` and `/ready` to the backend container using [frontend/nginx.compose.conf](frontend/nginx.compose.conf), which Compose mounts over the image's own nginx config. On Kubernetes, Traefik does that job instead.
 
 ### 4. Try the demo
 
@@ -518,7 +530,6 @@ This runs safety cases (prompt injection, off-topic questions, greetings) plus N
 - **The lab has no HTTPS yet.** The site is served over plain HTTP on the server's IP. Keep `APP_ENV` non-production there, or login cookies (HTTPS-only in production) won't work.
 - **The server's IP changes on every start**, so the site address changes too (no domain or Elastic IP yet).
 - **Image tags are updated by hand.** CI pushes new images, but the tag in `overlays/lab` is changed through a pull request, not automatically.
-- **Docker Compose can't reach the API from the website.** The frontend's nginx has no `/api` forwarding rule (on Kubernetes, Traefik does that routing). For local development use the dev servers above.
 - **No email alerts yet.** Alertmanager is installed but has no email receiver configured.
 - **No password reset.** There is no "forgot password" flow and no command to reset a password. A lost super admin password currently means fixing it directly in the database.
 

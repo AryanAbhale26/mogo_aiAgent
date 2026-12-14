@@ -13,5 +13,8 @@ services:
       dockerfile: Dockerfile
     ports:
       - "3000:8080"
+    volumes:
+      # Adds the /api -> backend rule (Traefik does this on Kubernetes)
+      - ./frontend/nginx.compose.conf:/etc/nginx/conf.d/default.conf:ro
     depends_on:
       - backend
