@@ -1,0 +1,74 @@
+---
+# Installs Prometheus + Grafana (kube-prometheus-stack) into the kind cluster.
+# The settings live in deployment/helm-values/monitoring.yml.
+# Grafana/Prometheus are NOT public: reach them with an SSH tunnel.
+
+- name: Create the folder for Helm values files
+  ansible.builtin.file:
+    path: "{{ monitoring_values_dir }}"
+    state: directory
+    owner: ubuntu
+    group: ubuntu
+    mode: "0750"
+
+- name: Copy the monitoring values file from deployment/helm-values
+  ansible.builtin.copy:
+    src: "{{ monitoring_values_src }}"
+    dest: "{{ monitoring_values_dir }}/monitoring.yml"
+    owner: ubuntu
+    group: ubuntu
+    mode: "0640"
+
+- name: Create the monitoring namespace
+  ansible.builtin.shell: |
+    kubectl create namespace {{ monitoring_namespace }} --dry-run=client -o yaml | kubectl apply -f -
+  become: false
+  register: monitoring_ns
+  changed_when: "'created' in monitoring_ns.stdout"
+
+# A random Grafana admin password, made once on the server and kept in a
+# Secret. It never touches Git or the Ansible output (no_log).
+- name: Create the Grafana admin Secret (first run only)
+  ansible.builtin.shell: |
+    if kubectl -n {{ monitoring_namespace }} get secret grafana-admin >/dev/null 2>&1; then
+      echo exists
+    else
+      kubectl -n {{ monitoring_namespace }} create secret generic grafana-admin \
+        --from-literal=admin-user=admin \
+        --from-literal=admin-password="$(openssl rand -base64 32 | tr -dc 'A-Za-z0-9' | cut -c1-24)"
+    fi
+  args:
+    executable: /bin/bash
+  become: false
+  no_log: true
+  register: grafana_secret
+  changed_when: "'created' in grafana_secret.stdout"
+
+- name: Add the prometheus-community Helm chart repository
+  kubernetes.core.helm_repository:
+    name: prometheus-community
+    repo_url: https://prometheus-community.github.io/helm-charts
+  become: false
+
+- name: Install or upgrade kube-prometheus-stack (pinned chart version)
+  kubernetes.core.helm:
+    name: monitoring
+    chart_ref: prometheus-community/kube-prometheus-stack
+    chart_version: "{{ monitoring_chart_version }}"
+    release_namespace: "{{ monitoring_namespace }}"
+    update_repo_cache: true
+    values_files:
+      - "{{ monitoring_values_dir }}/monitoring.yml"
+    wait: true
+    timeout: 15m
+  become: false
+
+- name: Check the monitoring pods
+  ansible.builtin.command: kubectl get pods -n {{ monitoring_namespace }} -o wide
+  become: false
+  register: monitoring_pods
+  changed_when: false
+
+- name: Show the monitoring pods
+  ansible.builtin.debug:
+    msg: "{{ monitoring_pods.stdout_lines }}"
