@@ -1,0 +1,14 @@
+---
+common_packages:
+  - ca-certificates
+  - curl
+  - gnupg
+  - git
+  - htop
+  - unzip
+  - fail2ban
+  - unattended-upgrades
+
+common_sysctl:
+  fs.inotify.max_user_watches: 524288
+  fs.inotify.max_user_instances: 512
