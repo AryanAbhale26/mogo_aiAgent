@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react'
-import { Navigate, useLocation, useNavigate } from 'react-router'
+import { Link, Navigate, useLocation, useNavigate } from 'react-router'
 import { homeFor } from '../../auth/home'
 import { useAuth } from '../../auth/useAuth'
 import { ApiError } from '../../services/api'
@@ -83,6 +83,11 @@ export function LoginPage() {
               {busy ? 'Signing in…' : 'Sign in'}
             </button>
           </div>
+          <p className="text-center text-sm">
+            <Link to="/forgot-password" className="underline underline-offset-4">
+              Forgot password?
+            </Link>
+          </p>
         </form>
       </main>
     </SiteLayout>

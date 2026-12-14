@@ -12,6 +12,7 @@ from app.core.config import Settings, get_settings
 from app.database.indexes import ensure_indexes
 from app.evals.service import recover_interrupted_runs
 from app.ingestion.pipeline import recover_interrupted_jobs
+from app.integrations.email_client import Mailer, create_mailer
 from app.services.chat_service import ChatService
 from app.services.workspace_service import migrate_chat_sessions, migrate_platform_owner, migrate_to_workspaces
 from app.vectorstore.pinecone_client import KnowledgeBase
@@ -51,6 +52,7 @@ def create_app(
     settings: Settings | None = None,
     db: Database | None = None,
     knowledge_base: KnowledgeBase | None = None,
+    mailer: Mailer | None = None,
 ) -> FastAPI:
     settings = settings or get_settings()
 
@@ -58,6 +60,9 @@ def create_app(
     async def lifespan(app: FastAPI):
         app.state.settings = settings
         app.state.startup_errors = {}
+        app.state.mailer = mailer or create_mailer(settings)
+        if not settings.email_configured:
+            logger.warning("Email is not configured: 'forgot password' emails won't be sent (set SMTP_* in .env)")
         client = None
 
         app.state.db = db

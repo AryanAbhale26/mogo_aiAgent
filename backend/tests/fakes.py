@@ -136,3 +136,13 @@ class FakeIndex:
         if namespace is None:
             return sorted(i for vectors in self.vectors.values() for i in vectors)
         return sorted(self.vectors[namespace])
+
+
+class FakeMailer:
+    """Keeps emails in a list instead of sending them."""
+
+    def __init__(self):
+        self.sent: list[dict] = []
+
+    def send(self, *, to: str, subject: str, text: str, html: str | None = None) -> None:
+        self.sent.append({"to": to, "subject": subject, "text": text, "html": html})

@@ -10,7 +10,7 @@ from app.main import create_app
 from app.services import user_service, workspace_service
 from app.services.chat_service import ChatService
 from app.vectorstore.pinecone_client import KnowledgeBase
-from tests.fakes import FakeEmbedder, FakeIndex, FakeLLM, FakeRetriever, FakeWeb
+from tests.fakes import FakeEmbedder, FakeIndex, FakeLLM, FakeMailer, FakeRetriever, FakeWeb
 
 PASSWORD = "correct-horse-battery"
 
@@ -37,6 +37,12 @@ def db():
 def fresh_limiters(monkeypatch):
     monkeypatch.setattr(dependencies, "chat_limiter", dependencies.RateLimiter(100, "slow down"))
     monkeypatch.setattr(dependencies, "login_limiter", dependencies.RateLimiter(100, "slow down"))
+    monkeypatch.setattr(dependencies, "password_reset_limiter", dependencies.RateLimiter(100, "slow down"))
+
+
+@pytest.fixture
+def mailer():
+    return FakeMailer()
 
 
 def make_service(llm=None):
@@ -44,10 +50,10 @@ def make_service(llm=None):
 
 
 @pytest.fixture
-def make_client(db, settings, knowledge_base):
+def make_client(db, settings, knowledge_base, mailer):
     def _make(service=None):
         return TestClient(create_app(chat_service=service or make_service(), settings=settings, db=db,
-                                     knowledge_base=knowledge_base))
+                                     knowledge_base=knowledge_base, mailer=mailer))
     return _make
 
 

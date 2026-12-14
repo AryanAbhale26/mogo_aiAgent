@@ -12,6 +12,7 @@ from pymongo.database import Database
 
 from app.core.config import Settings, get_settings
 from app.core.security import decode_access_token
+from app.integrations.email_client import Mailer
 from app.services import user_service, workspace_service
 from app.services.chat_service import ChatService
 from app.vectorstore.pinecone_client import KnowledgeBase
@@ -31,6 +32,10 @@ def get_db(request: Request) -> Database:
             detail="The database is not connected. Check MONGODB_URI and /ready.",
         )
     return db
+
+
+def get_mailer(request: Request) -> Mailer:
+    return request.app.state.mailer
 
 
 def get_chat_service(request: Request) -> ChatService:
@@ -169,6 +174,10 @@ login_limiter = RateLimiter(get_settings().login_rate_limit_per_minute,
                             "Too many sign-in attempts. Wait a minute and try again.")
 
 
+password_reset_limiter = RateLimiter(get_settings().password_reset_rate_limit_per_minute,
+                                     "Too many password reset attempts. Wait a minute and try again.")
+
+
 def client_ip(request: Request) -> str:
     return request.client.host if request.client else "unknown"
 
@@ -179,3 +188,7 @@ def chat_rate_limit(user: CurrentUser) -> None:
 
 def login_rate_limit(request: Request) -> None:
     login_limiter.check(client_ip(request))
+
+
+def password_reset_rate_limit(request: Request) -> None:
+    password_reset_limiter.check(client_ip(request))

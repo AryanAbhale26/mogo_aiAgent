@@ -9,7 +9,9 @@ import { IngestionPage } from './features/admin/IngestionPage'
 import { SettingsPage } from './features/admin/SettingsPage'
 import { UploadPage } from './features/admin/UploadPage'
 import { UsersPage } from './features/admin/UsersPage'
+import { ForgotPasswordPage } from './features/auth/ForgotPasswordPage'
 import { LoginPage } from './features/auth/LoginPage'
+import { ResetPasswordPage } from './features/auth/ResetPasswordPage'
 import { ChatPage } from './features/chat/ChatPage'
 import { LandingPage } from './features/landing/LandingPage'
 import { CompaniesPage } from './features/platform/CompaniesPage'
@@ -24,6 +26,8 @@ export default function App() {
       <Route path="/case-studies" element={<CaseStudiesPage />} />
       <Route path="/contact" element={<ContactPage />} />
       <Route path="/login" element={<LoginPage />} />
+      <Route path="/forgot-password" element={<ForgotPasswordPage />} />
+      <Route path="/reset-password" element={<ResetPasswordPage />} />
       {/* Company employees and admins use the chat; the super admin can too, inside a company they opened. */}
       <Route
         path="/portal"
