@@ -137,3 +137,25 @@ def update_user(db: Database, *, actor: dict, user_id: str, name: str | None, ro
             db.refresh_tokens.delete_many({"user_id": str(target["_id"])})
         target.update(changes)
     return target, {k: v for k, v in changes.items() if k != "updated_at"}
+
+
+MIN_PASSWORD_CHARS = 10
+MAX_PASSWORD_BYTES = 72  # bcrypt can't hash anything longer
+
+
+def set_password(db: Database, *, email: str, new_password: str) -> dict:
+    """Give the user with this email a new password and sign them out everywhere.
+
+    Used by the reset_password command for a forgotten password (there is no email reset flow)."""
+    if len(new_password) < MIN_PASSWORD_CHARS:
+        raise UserError(f"The password must be at least {MIN_PASSWORD_CHARS} characters.")
+    if len(new_password.encode("utf-8")) > MAX_PASSWORD_BYTES:
+        raise UserError(f"The password must be at most {MAX_PASSWORD_BYTES} bytes.")
+    user = get_by_email(db, email)
+    if user is None:
+        raise UserError("No user with this email.", 404)
+    db.users.update_one({"_id": user["_id"]},
+                        {"$set": {"password_hash": hash_password(new_password), "updated_at": utcnow()}})
+    # Anyone still signed in with the old password is signed out.
+    db.refresh_tokens.delete_many({"user_id": str(user["_id"])})
+    return user
