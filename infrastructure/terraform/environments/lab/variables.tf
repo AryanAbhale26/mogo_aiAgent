@@ -47,9 +47,9 @@ variable "web_ingress_cidr" {
 
 }
 variable "instance_type" {
-  description = "EC2 size for the lab server (c7i-flex.large is free-tier eligible on newer accounts)"
+  description = "EC2 size for the lab server (m7i-flex.large: 8 GB RAM for kind + Argo CD + monitoring; free-tier eligible on newer accounts)"
   type        = string
-  default     = "c7i-flex.large"
+  default     = "m7i-flex.large"
 }
 
 variable "root_volume_size" {
