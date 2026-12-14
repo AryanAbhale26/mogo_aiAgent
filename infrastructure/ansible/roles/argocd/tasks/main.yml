@@ -1,0 +1,50 @@
+---
+# Installs Argo CD into the kind cluster with Helm.
+# The settings live in deployment/helm-values/argocd.yml (written by hand).
+# Argo CD is NOT exposed publicly: reach it with an SSH tunnel + port-forward.
+
+- name: Create the folder for Helm values files
+  ansible.builtin.file:
+    path: "{{ argocd_values_dir }}"
+    state: directory
+    owner: ubuntu
+    group: ubuntu
+    mode: "0750"
+
+- name: Copy the Argo CD values file from deployment/helm-values
+  ansible.builtin.copy:
+    src: "{{ argocd_values_src }}"
+    dest: "{{ argocd_values_dir }}/argocd.yml"
+    owner: ubuntu
+    group: ubuntu
+    mode: "0640"
+
+- name: Add the Argo Helm chart repository
+  kubernetes.core.helm_repository:
+    name: argo
+    repo_url: https://argoproj.github.io/argo-helm
+  become: false
+
+- name: Install or upgrade Argo CD (pinned chart version)
+  kubernetes.core.helm:
+    name: argocd
+    chart_ref: argo/argo-cd
+    chart_version: "{{ argocd_chart_version }}"
+    release_namespace: "{{ argocd_namespace }}"
+    create_namespace: true
+    update_repo_cache: true
+    values_files:
+      - "{{ argocd_values_dir }}/argocd.yml"
+    wait: true
+    timeout: 10m
+  become: false
+
+- name: Check Argo CD is running
+  ansible.builtin.command: kubectl get pods -n {{ argocd_namespace }} -o wide
+  become: false
+  register: argocd_pods
+  changed_when: false
+
+- name: Show the Argo CD pods
+  ansible.builtin.debug:
+    msg: "{{ argocd_pods.stdout_lines }}"

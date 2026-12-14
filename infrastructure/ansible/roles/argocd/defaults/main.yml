@@ -1,0 +1,6 @@
+---
+# Pinned chart version: bump on purpose, never "latest".
+argocd_chart_version: "10.20.11"
+argocd_namespace: argocd
+argocd_values_src: /deployment/helm-values/argocd.yml
+argocd_values_dir: /home/ubuntu/helm-values
