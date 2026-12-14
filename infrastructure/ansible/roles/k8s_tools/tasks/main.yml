@@ -17,7 +17,7 @@
   ansible.builtin.get_url:
     url: "https://get.helm.sh/helm-{{ k8s_helm_version }}-linux-amd64.tar.gz"
     dest: "/tmp/helm-{{ k8s_helm_version }}.tar.gz"
-    mode: "0644"
+    mode: "0600"
     checksum: "sha256:{{ k8s_helm_sha256 }}"
 
 - name: Unpack Helm

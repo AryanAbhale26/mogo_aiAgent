@@ -37,7 +37,7 @@
     dest: /etc/docker/daemon.json
     owner: root
     group: root
-    mode: "0644"
+    mode: "0600"
     content: |
       {
         "log-driver": "json-file",

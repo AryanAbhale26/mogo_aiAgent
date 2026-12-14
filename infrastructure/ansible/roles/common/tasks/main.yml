@@ -17,7 +17,7 @@
     dest: /etc/ssh/sshd_config.d/99-mogo-hardening.conf
     owner: root
     group: root
-    mode: "0644"
+    mode: "0600"
     content: |
       PasswordAuthentication no
       KbdInteractiveAuthentication no
