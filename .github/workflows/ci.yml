@@ -59,6 +59,7 @@ jobs:
           args: >
             -Dsonar.projectKey=AryanAbhale26_mogo_aiAgent
             -Dsonar.organization=aryanabhale26
+            -Dsonar.coverage.exclusions=infrastructure/**
 
   # --- Job 2: Build, Scan with Trivy, & Push (in parallel via matrix) ---
   build-and-push:
