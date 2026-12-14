@@ -1,0 +1,41 @@
+- name: Refresh apt package list
+  ansible.builtin.apt:
+    update_cache: true
+    cache_valid_time: 3600
+  check_mode: false
+
+- name: Apply safe upgrades
+  ansible.builtin.apt:
+    upgrade: safe
+- name: Install base packages
+  ansible.builtin.apt:
+    name: "{{ common_packages }}"
+    state: present
+
+- name: Harden SSH (key-only login, no root, fewer attempts)
+  ansible.builtin.copy:
+    dest: /etc/ssh/sshd_config.d/99-mogo-hardening.conf
+    owner: root
+    group: root
+    mode: "0600"
+    content: |
+      PasswordAuthentication no
+      KbdInteractiveAuthentication no
+      PermitRootLogin no
+      MaxAuthTries 3
+  notify: Restart ssh
+
+- name: Keep fail2ban running and start it on boot
+  ansible.builtin.service:
+    name: fail2ban
+    state: started
+    enabled: true
+  ignore_errors: "{{ ansible_check_mode }}"
+
+- name: Raise file-watch limits for kind
+  ansible.posix.sysctl:
+    name: "{{ item.key }}"
+    value: "{{ item.value }}"
+    sysctl_file: /etc/sysctl.d/99-kind.conf
+    reload: true
+  loop: "{{ common_sysctl | dict2items }}"

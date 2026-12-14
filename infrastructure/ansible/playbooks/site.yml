@@ -1,0 +1,7 @@
+- name: Configure the Mogo lab server
+  hosts: lab
+  become: true
+  roles:
+    - common
+    - docker
+    - k8s_tools
