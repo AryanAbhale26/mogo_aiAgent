@@ -1,0 +1,21 @@
+# kind cluster for the Mogo lab (one node on the EC2 host).
+# Applied by Ansible: infrastructure/ansible/roles/kind_cluster
+kind: Cluster
+apiVersion: kind.x-k8s.io/v1alpha4
+name: mogo
+networking:
+  apiServerAddress: "127.0.0.1" # Kubernetes API stays private; reach it via SSH tunnel
+  apiServerPort: 6443
+nodes:
+  - role: control-plane
+    # Pinned by digest (kind v0.33.0 release notes)
+    image: kindest/node:v1.37.0@sha256:a1ed56cfb0e7b93589bdf97c8cd566405a265939e3620fc4f5de89adff580ae5
+    labels:
+      ingress-ready: "true" # the ingress controller (K3) runs on this node
+    extraPortMappings: # EC2 ports 80/443 -> into the cluster
+      - containerPort: 80
+        hostPort: 80
+        protocol: TCP
+      - containerPort: 443
+        hostPort: 443
+        protocol: TCP
