@@ -2,6 +2,7 @@
 
 from functools import lru_cache
 from pathlib import Path
+from typing import Literal
 
 from pydantic import AliasChoices, Field, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -22,7 +23,15 @@ class Settings(BaseSettings):
     # Where data created before workspaces existed is moved on first start.
     default_workspace_name: str = "Mogo"
     app_env: str = "development"
+    # Where people open the website (links in emails point here; it may also call the API).
     frontend_url: str = "http://localhost:5173"
+    # Other websites allowed to call this API from the browser, comma-separated
+    # (for example Vercel preview URLs). FRONTEND_URL is always allowed.
+    cors_origins: str = ""
+    # When the website and the API are on DIFFERENT domains (e.g. a Vercel site calling a Render API),
+    # the sign-in cookie must be "none" (sent across sites; this also forces Secure/HTTPS).
+    # Keep "lax" when both are on one domain (local dev, docker compose, Kubernetes ingress).
+    refresh_cookie_samesite: Literal["lax", "strict", "none"] = "lax"
 
     # Google Gemini is the only LLM provider. Older .env key names are still accepted.
     gemini_api_key: SecretStr | None = Field(
@@ -100,6 +109,11 @@ class Settings(BaseSettings):
     @property
     def email_configured(self) -> bool:
         return bool(self.smtp_username and self.smtp_password and self.smtp_password.get_secret_value())
+
+    @property
+    def allowed_origins(self) -> list[str]:
+        extra = [o.strip().rstrip("/") for o in self.cors_origins.split(",") if o.strip()]
+        return list(dict.fromkeys([self.frontend_url.rstrip("/"), *extra]))
 
     @property
     def is_production(self) -> bool:

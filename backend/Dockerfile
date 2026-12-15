@@ -23,6 +23,9 @@ RUN useradd --create-home appuser \
     && chown appuser:appuser /app/storage
 USER appuser
 
-#8 telling docker which port fast api listens on 
-EXPOSE 8000 
-CMD ["uvicorn","app.main:app","--host","0.0.0.0","--port","8000"]
+#8 telling docker which port fast api listens on.
+#  Locally it's 8000; hosts like Render pass the port to use in $PORT, so read it when it's set.
+#  --proxy-headers: behind proxies (Vercel -> Render) take the visitor's real IP from X-Forwarded-For,
+#  so the per-IP sign-in limit applies to each visitor, not to everyone at once.
+EXPOSE 8000
+CMD ["sh", "-c", "exec uvicorn app.main:app --host 0.0.0.0 --port ${PORT:-8000} --proxy-headers --forwarded-allow-ips='*'"]
