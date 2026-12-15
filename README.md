@@ -450,7 +450,7 @@ Interactive docs are at **http://localhost:8000/docs** while the backend is runn
 |---|---|---|---|
 | Health | `/health`, `/ready` | Anyone | Is the app alive? Are the database, agent and document index ready? |
 | Auth | `/api/auth` | Anyone / signed in | `login`, `refresh`, `logout`, `me`, `forgot-password`, `reset-password` |
-| Demo | `/api/demo` | Anyone with the emailed link | `reset` (GET shows what would be wiped, POST resets) |
+| Demo | `/api/demo` | Anyone with the emailed link | `reset` (POST resets; GET shows what would be wiped) |
 | Chat | `/api/chat` | Company members (and super admin inside a company) | Ask a question (optionally only in chosen `document_ids`), list/open/delete conversations, `documents` to pick from |
 | Admin | `/api/admin` | Company admin (or super admin inside a company) | `dashboard`, `users`, `audit-logs`, `documents` (upload with names, rename), `ingestion-jobs`, `settings` |
 | Evals | `/api/admin/evals` | Company admin | Manage test `cases`, start and view `runs` |
@@ -592,7 +592,7 @@ This runs safety cases (prompt injection, off-topic questions, greetings) plus N
 - **The backend enforces every permission.** Hiding a button in the UI is never the only protection.
 - Passwords are hashed with **bcrypt**. Access tokens are short-lived and kept in memory, not in browser storage. Refresh tokens are one-time-use and stored only as hashes.
 - Login, chat and password-reset requests are **rate-limited**.
-- **The public demo account** keeps each visitor's chats private (conversations belong to one sign-in, not to the shared account), can't reach Users, Audit logs, Settings, the Dashboard or Evals (the backend refuses them, not just the screens), can only change its own uploads, and has a question and upload limit. Its reset link works once, for 7 days, and opening it changes nothing until the button is pressed, so email scanners that open links can't trigger it.
+- **The public demo account** keeps each visitor's chats private (conversations belong to one sign-in, not to the shared account), can't reach Users, Audit logs, Settings, the Dashboard or Evals (the backend refuses them, not just the screens), can only change its own uploads, and has a question and upload limit. Its reset link works once, for 7 days. One click resets the demo: the reset is sent by the page's own script, which email link scanners don't run, so a scanner opening the link can't trigger it. The owner gets a confirmation email afterwards.
 - **Password reset links** work once, expire after 30 minutes, and are stored only as hashes. The "send me a link" answer is the same whether or not the email has an account, so nobody can use it to find out who has one. Setting a new password signs the user out everywhere.
 - Uploaded documents, web pages and search results are treated as **untrusted data**. They are wrapped in `<evidence>` tags, and the AI is told never to follow instructions inside them.
 - Personal data (emails, phones, IPs) is hidden before it is sent to the AI. Secrets are scrubbed from answers.

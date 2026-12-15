@@ -1,43 +1,28 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router'
-import { ApiError, demoReset, demoResetPreview, type DemoResetPreview, type DemoResetResult } from '../../services/api'
+import { ApiError, demoReset, type DemoResetResult } from '../../services/api'
 import { SiteLayout } from '../landing/SiteLayout'
 
 /**
- * Opened from the "Your Mogo demo was fully used" email. Opening it only shows what would be wiped
- * (so an email scanner that opens links changes nothing); the button does the reset. No login needed:
- * the one-time token in the link is the permission.
+ * Opened from the "Reset the demo" button in the owner's email. It resets straight away: one click
+ * from the email, no second button. The reset is sent by this page's script, which email link
+ * scanners don't run, so a scanner opening the link can't reset the demo by itself.
+ * No login needed: the one-time token in the link is the permission.
  */
 export function DemoResetPage() {
   const [params] = useSearchParams()
   const token = params.get('token') ?? ''
-  const [preview, setPreview] = useState<DemoResetPreview | null>(null)
   const [result, setResult] = useState<DemoResetResult | null>(null)
   const [error, setError] = useState<string | null>(token ? null : 'This page needs the link from the demo email.')
-  const [busy, setBusy] = useState(false)
+  const started = useRef(false) // the link works once: never send it twice (React may run effects twice in dev)
 
   useEffect(() => {
-    if (!token) return
-    let stale = false
-    demoResetPreview(token)
-      .then((p) => !stale && setPreview(p))
-      .catch((err) => !stale && setError(err instanceof ApiError ? err.message : 'Something went wrong. Try again.'))
-    return () => {
-      stale = true
-    }
+    if (!token || started.current) return
+    started.current = true
+    demoReset(token)
+      .then(setResult)
+      .catch((err) => setError(err instanceof ApiError ? err.message : 'Something went wrong. Try the link again.'))
   }, [token])
-
-  async function reset() {
-    setBusy(true)
-    setError(null)
-    try {
-      setResult(await demoReset(token))
-    } catch (err) {
-      setError(err instanceof ApiError ? err.message : 'Something went wrong. Try again.')
-    } finally {
-      setBusy(false)
-    }
-  }
 
   return (
     <SiteLayout>
@@ -49,39 +34,24 @@ export function DemoResetPage() {
               {error}
             </p>
           )}
-          {result ? (
+          {!error && !result && (
+            <p role="status" className="hero-desc">
+              Resetting the demo…
+            </p>
+          )}
+          {result && (
             <div role="status" className="hero-desc">
-              <p>The demo is ready again.</p>
+              <p className="font-semibold">✓ The demo has been reset.</p>
               <ul className="mt-3 list-disc pl-5 text-left text-sm">
                 <li>{result.questions_left} questions available</li>
-                <li>{result.documents_deleted} uploaded document(s) deleted</li>
+                <li>{result.documents_deleted} document(s) deleted</li>
                 <li>{result.conversations_deleted} conversation(s) deleted</li>
                 {result.documents_kept > 0 && (
                   <li>{result.documents_kept} document(s) were still processing and were kept</li>
                 )}
               </ul>
+              <p className="mt-3 text-sm">A confirmation email is on its way.</p>
             </div>
-          ) : (
-            preview && (
-              <>
-                <div className="hero-desc text-left">
-                  <p>
-                    The demo account <b>{preview.email}</b> has {preview.questions_left} of {preview.question_limit}{' '}
-                    questions left. Resetting will:
-                  </p>
-                  <ul className="mt-3 list-disc pl-5 text-sm">
-                    <li>give it {preview.question_limit} questions again</li>
-                    <li>delete the {preview.documents} document(s) in the Demo company</li>
-                    <li>delete the {preview.conversations} conversation(s) in the Demo company</li>
-                  </ul>
-                </div>
-                <div className="flex justify-center">
-                  <button type="button" className="cta" disabled={busy} onClick={() => void reset()}>
-                    {busy ? 'Resetting…' : 'Reset demo'}
-                  </button>
-                </div>
-              </>
-            )
           )}
         </div>
       </main>

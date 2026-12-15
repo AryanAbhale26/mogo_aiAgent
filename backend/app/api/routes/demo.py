@@ -2,10 +2,11 @@
 
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
 
-from app.api.dependencies import DB, KB, AppSettings, password_reset_rate_limit
+from app.api.dependencies import DB, KB, AppSettings, get_mailer, password_reset_rate_limit
+from app.integrations.email_client import Mailer
 from app.services import demo_service
 
 router = APIRouter(prefix="/api/demo", tags=["demo"], dependencies=[Depends(password_reset_rate_limit)])
@@ -46,8 +47,11 @@ def reset_preview(token: Token, db: DB) -> DemoResetPreview:
 
 
 @router.post("/reset", response_model=DemoResetResult)
-def reset(body: DemoResetRequest, db: DB, settings: AppSettings, kb: KB) -> DemoResetResult:
+def reset(body: DemoResetRequest, db: DB, settings: AppSettings, kb: KB, background: BackgroundTasks,
+          mailer: Annotated[Mailer, Depends(get_mailer)]) -> DemoResetResult:
     try:
-        return DemoResetResult(**demo_service.reset(db, settings, kb, body.token))
+        summary = demo_service.reset(db, settings, kb, body.token)
     except demo_service.DemoResetError as exc:
         raise _error(exc) from None
+    background.add_task(demo_service.notify_reset_done, settings, mailer, summary)  # "reset complete" email
+    return DemoResetResult(**summary)

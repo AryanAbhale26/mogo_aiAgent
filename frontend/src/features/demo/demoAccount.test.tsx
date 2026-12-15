@@ -160,18 +160,10 @@ function renderReset(path: string) {
 
 describe('reset demo page', () => {
   beforeEach(() => {
-    vi.mocked(api.demoResetPreview).mockReset()
     vi.mocked(api.demoReset).mockReset()
   })
 
-  it('shows what will be wiped, and only resets when the button is pressed', async () => {
-    vi.mocked(api.demoResetPreview).mockResolvedValue({
-      email: 'demo@example.com',
-      question_limit: 4,
-      questions_left: 0,
-      documents: 2,
-      conversations: 3,
-    })
+  it('resets straight away when opened from the email, once', async () => {
     vi.mocked(api.demoReset).mockResolvedValue({
       documents_deleted: 2,
       documents_kept: 0,
@@ -179,26 +171,26 @@ describe('reset demo page', () => {
       questions_left: 4,
     })
     renderReset('/demo-reset?token=tok-123456789')
-    expect(await screen.findByText(/delete the 2 document/)).toBeInTheDocument()
-    expect(api.demoReset).not.toHaveBeenCalled()
-    await userEvent.click(screen.getByRole('button', { name: 'Reset demo' }))
-    expect(api.demoReset).toHaveBeenCalledWith('tok-123456789')
-    expect(await screen.findByText('The demo is ready again.')).toBeInTheDocument()
+    expect(await screen.findByText('✓ The demo has been reset.')).toBeInTheDocument()
     expect(screen.getByText('4 questions available')).toBeInTheDocument()
+    expect(screen.getByText('2 document(s) deleted')).toBeInTheDocument()
+    expect(api.demoReset).toHaveBeenCalledTimes(1)
+    expect(api.demoReset).toHaveBeenCalledWith('tok-123456789')
+    expect(screen.queryByRole('button', { name: /reset/i })).not.toBeInTheDocument()
   })
 
   it('explains a used or expired link', async () => {
-    vi.mocked(api.demoResetPreview).mockRejectedValue(
+    vi.mocked(api.demoReset).mockRejectedValue(
       new api.ApiError('This reset link is invalid, already used or expired.', 400),
     )
     renderReset('/demo-reset?token=old-token-123')
     expect(await screen.findByRole('alert')).toHaveTextContent('already used or expired')
-    expect(screen.queryByRole('button', { name: 'Reset demo' })).not.toBeInTheDocument()
   })
 
   it('needs the link from the email', async () => {
     renderReset('/demo-reset')
     expect(await screen.findByRole('alert')).toHaveTextContent('needs the link')
+    expect(api.demoReset).not.toHaveBeenCalled()
   })
 })
 

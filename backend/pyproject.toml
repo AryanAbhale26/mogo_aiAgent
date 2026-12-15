@@ -9,3 +9,7 @@ extend-exclude = ["rag_ipynb", ".venv"]
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "B", "UP"]
+
+[tool.ruff.lint.per-file-ignores]
+# The email HTML layout keeps one tag per line; splitting inline styles would hurt readability.
+"app/integrations/email_templates.py" = ["E501"]
