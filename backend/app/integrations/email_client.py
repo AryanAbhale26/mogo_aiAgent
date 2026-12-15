@@ -7,6 +7,7 @@ import logging
 import smtplib
 import ssl
 from email.message import EmailMessage
+from email.utils import formataddr, formatdate, make_msgid
 from typing import Protocol
 
 from app.core.config import Settings
@@ -31,9 +32,12 @@ class SmtpMailer:
 
     def send(self, *, to: str, subject: str, text: str, html: str | None = None) -> None:
         msg = EmailMessage()
-        msg["From"] = f"Mogo <{self._sender}>"
+        msg["From"] = formataddr(("Mogo", self._sender))
         msg["To"] = to
         msg["Subject"] = subject
+        # Real mail programs always set these; missing ones are a classic spam-filter signal.
+        msg["Date"] = formatdate(localtime=True)
+        msg["Message-ID"] = make_msgid(domain=self._sender.rpartition("@")[2] or None)
         msg.set_content(text)
         if html:
             msg.add_alternative(html, subtype="html")

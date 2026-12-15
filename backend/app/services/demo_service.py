@@ -9,7 +9,6 @@ token, stored only as a hash, valid for DEMO_RESET_EXPIRE_DAYS, and usable once.
 
 import logging
 from datetime import timedelta
-from html import escape
 
 from bson import ObjectId
 from pymongo.database import Database
@@ -18,6 +17,7 @@ from app.core.config import Settings
 from app.core.security import hash_token, new_refresh_token
 from app.database.mongodb import as_utc, utcnow
 from app.integrations.email_client import Mailer
+from app.integrations.email_templates import Email, render
 from app.services import audit_service, document_service
 from app.vectorstore.pinecone_client import KnowledgeBase
 
@@ -56,22 +56,26 @@ def notify_used_up(db: Database, settings: Settings, mailer: Mailer, user: dict)
     link = f"{settings.frontend_url.rstrip('/')}/demo-reset?token={token}"
     limit = user.get("question_limit")
     days = settings.demo_reset_expire_days
-    text = (
-        f"The Mogo demo account ({user['email']}) has used all {limit} questions.\n\n"
-        f"Open this link to reset it. Resetting gives it {limit} new questions and deletes every document\n"
-        f"and chat in the demo company:\n\n{link}\n\n"
-        f"The link works once, for {days} days.\n\n— Mogo"
-    )
-    html = (
-        f"<p>The Mogo demo account (<b>{escape(user['email'])}</b>) has used all {limit} questions.</p>"
-        f"<p>Resetting gives it {limit} new questions and deletes every document and chat in the demo "
-        f"company.</p>"
-        f'<p><a href="{escape(link)}" style="display:inline-block;padding:10px 18px;background:#111;'
-        f'color:#fff;text-decoration:none;border-radius:6px">Reset the demo</a></p>'
-        f"<p>The link works once, for {days} days.</p><p>— Mogo</p>"
-    )
+    ws = {"workspace_id": user["workspace_id"]}
+    text, html = render(Email(
+        subject="Your Mogo demo was fully used",
+        title="The demo has used all its questions",
+        preheader=f"The public demo account has used all {limit} questions. Reset it with one click.",
+        paragraphs=["A visitor has used every question available on the public Mogo demo account, so the "
+                    "demo is locked until you reset it.",
+                    "Resetting gives the demo a fresh set of questions and clears everything visitors created "
+                    "in the Demo company, so the next visitor starts clean."],
+        details=[("Demo account", user["email"]),
+                 ("Questions used", f"{limit} of {limit}"),
+                 ("Documents in the Demo company", str(db.documents.count_documents(ws))),
+                 ("Conversations", str(db.chat_sessions.count_documents(ws)))],
+        button=("Reset the demo", link),
+        note=f"One click resets the demo. The link works once and expires in {days} days.",
+        footer="You're receiving this because you're the owner of the Mogo demo (DEMO_NOTIFY_EMAIL).",
+    ))
     try:
-        mailer.send(to=settings.demo_notify_email, subject="Your Mogo demo was fully used", text=text, html=html)
+        mailer.send(to=settings.demo_notify_email, subject="Your Mogo demo was fully used", text=text,
+                    html=html)
         logger.info("Demo used-up email sent")
     except Exception as exc:  # never crash the background task
         logger.error("Demo used-up email failed: %s", type(exc).__name__)
@@ -137,3 +141,32 @@ def reset(db: Database, settings: Settings, kb: KnowledgeBase, token: str) -> di
     audit_service.record(db, action="demo.reset", resource_type="user", resource_id=user_id,
                          actor_email="link:demo_reset", workspace_id=user.get("workspace_id"), metadata=summary)
     return summary
+
+
+def notify_reset_done(settings: Settings, mailer: Mailer, summary: dict) -> None:
+    """Confirm to the owner that the demo was reset, and what was cleared. Runs in the background."""
+    if not settings.demo_notify_email:
+        return
+    when = utcnow().strftime("%d %b %Y, %H:%M UTC")
+    details = [("Questions available", str(summary["questions_left"])),
+               ("Documents deleted", str(summary["documents_deleted"])),
+               ("Conversations deleted", str(summary["conversations_deleted"])),
+               ("Reset at", when)]
+    if summary.get("documents_kept"):
+        details.insert(2, ("Documents kept (still processing)", str(summary["documents_kept"])))
+    text, html = render(Email(
+        subject="Your Mogo demo has been reset",
+        title="The demo is ready again",
+        preheader=f"The demo was reset: {summary['questions_left']} questions available.",
+        paragraphs=["The public Mogo demo account has been reset. The next visitor starts with a clean Demo "
+                    "company and a full set of questions."],
+        details=details,
+        button=("Open Mogo", settings.frontend_url),
+        note="You'll get another email when the demo's questions are used up again.",
+        footer="You're receiving this because you're the owner of the Mogo demo (DEMO_NOTIFY_EMAIL).",
+    ))
+    try:
+        mailer.send(to=settings.demo_notify_email, subject="Your Mogo demo has been reset", text=text, html=html)
+        logger.info("Demo reset confirmation email sent")
+    except Exception as exc:  # never crash the background task
+        logger.error("Demo reset confirmation email failed: %s", type(exc).__name__)

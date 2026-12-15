@@ -10,7 +10,6 @@ Safety rules:
 
 import logging
 from datetime import timedelta
-from html import escape
 
 from pymongo.database import Database
 
@@ -18,6 +17,7 @@ from app.core.config import Settings
 from app.core.security import hash_token, new_refresh_token
 from app.database.mongodb import as_utc, utcnow
 from app.integrations.email_client import Mailer
+from app.integrations.email_templates import Email, render
 from app.services import audit_service, user_service
 
 logger = logging.getLogger(__name__)
@@ -66,23 +66,16 @@ def send_reset_email(mailer: Mailer, settings: Settings, *, to: str, name: str, 
     """Runs after the response is sent, so a slow mail server never delays (or reveals) anything."""
     link = reset_link(settings, token)
     minutes = settings.password_reset_expire_minutes
-    text = (
-        f"Hi {name},\n\n"
-        f"Someone asked to reset the password for your Mogo account.\n"
-        f"Open this link to choose a new password (it works once, for {minutes} minutes):\n\n"
-        f"{link}\n\n"
-        f"If it wasn't you, ignore this email: your password stays the same.\n\n"
-        f"— Mogo"
-    )
-    html = (
-        f"<p>Hi {escape(name)},</p>"
-        f"<p>Someone asked to reset the password for your Mogo account.</p>"
-        f'<p><a href="{escape(link)}" style="display:inline-block;padding:10px 18px;background:#111;'
-        f'color:#fff;text-decoration:none;border-radius:6px">Choose a new password</a></p>'
-        f"<p>The link works once, for {minutes} minutes.</p>"
-        f"<p>If it wasn't you, ignore this email: your password stays the same.</p>"
-        f"<p>— Mogo</p>"
-    )
+    text, html = render(Email(
+        subject="Reset your Mogo password",
+        title="Reset your password",
+        preheader=f"Choose a new Mogo password. The link works for {minutes} minutes.",
+        paragraphs=[f"Hi {name},", "We received a request to reset the password for your Mogo account. "
+                                   "Click the button below to choose a new one."],
+        button=("Reset password", link),
+        note=f"This link works once and expires in {minutes} minutes. If you didn't ask for this, you can "
+             "ignore this email: your password stays the same.",
+    ))
     try:
         mailer.send(to=to, subject="Reset your Mogo password", text=text, html=html)
         logger.info("Password reset email sent")

@@ -132,7 +132,7 @@ def test_last_question_emails_the_owner_once(client, db, mailer):
     assert mailer.sent == []
     ask(client, headers)
     assert [m["to"] for m in mailer.sent] == [OWNER]
-    assert "used all 2 questions" in mailer.sent[0]["text"]
+    assert "Questions used" in mailer.sent[0]["text"] and "2 of 2" in mailer.sent[0]["text"]
     assert "/demo-reset?token=" in mailer.sent[0]["text"]
     assert ask(client, headers).status_code == 403
     assert len(mailer.sent) == 1  # blocked questions don't send more emails
@@ -183,6 +183,11 @@ def test_reset_clears_every_document_and_chat_in_the_demo_company(client, db, ma
     assert db.chat_messages.count_documents({}) == 0
     assert ask(client, demo).status_code == 200  # can ask again
     assert db.audit_logs.count_documents({"action": "demo.reset"}) == 1
+    # ...and the owner gets a "reset complete" email with what was cleared
+    done = [m for m in mailer.sent if m["subject"] == "Your Mogo demo has been reset"]
+    assert len(done) == 1 and done[0]["to"] == OWNER
+    done = done[0]
+    assert "Documents deleted" in done["text"] and "Conversations deleted" in done["text"]
 
 
 def test_reset_link_works_once(client, db, mailer):
