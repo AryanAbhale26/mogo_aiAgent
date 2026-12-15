@@ -51,3 +51,15 @@ def test_frontend_and_extra_origins_may_call_the_api(db, settings, knowledge_bas
 def test_allowed_origins_list():
     s = Settings(_env_file=None, frontend_url="https://a.app/", cors_origins="https://b.app,,https://a.app")
     assert s.allowed_origins == ["https://a.app", "https://b.app"]
+
+
+def test_super_admin_company_header_is_allowed_cross_site(db, settings, knowledge_base, mailer):
+    """The super admin's screens send X-Workspace-Id; a cross-site preflight must allow it."""
+    with client_for(db, settings, knowledge_base, mailer, frontend_url="https://mogo.vercel.app") as c:
+        pre = c.options("/api/admin/settings", headers={
+            "Origin": "https://mogo.vercel.app",
+            "Access-Control-Request-Method": "GET",
+            "Access-Control-Request-Headers": "authorization,x-workspace-id",
+        })
+    assert pre.status_code == 200, pre.text
+    assert "x-workspace-id" in pre.headers.get("access-control-allow-headers", "").lower()

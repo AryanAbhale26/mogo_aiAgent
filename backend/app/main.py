@@ -120,7 +120,7 @@ def create_app(
         allow_origins=settings.allowed_origins,
         allow_credentials=True,  # the refresh-token cookie
         allow_methods=["GET", "POST", "PATCH", "DELETE"],
-        allow_headers=["Content-Type", "Authorization"],
+        allow_headers=["Content-Type", "Authorization", "X-Workspace-Id"],  # the super admin's chosen company
     )
     app.include_router(health.router)
     app.include_router(auth.router)

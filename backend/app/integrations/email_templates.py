@@ -11,6 +11,7 @@ from html import escape
 
 BRAND = "#0f172a"   # deep navy: header and button
 ACCENT = "#10b981"  # Mogo green: the logo dot and the top bar
+BUTTON = "#047857"  # deeper green for buttons: stands out in light and dark mode, white text stays readable
 TEXT = "#1f2937"
 MUTED = "#6b7280"
 BORDER = "#e5e7eb"
@@ -69,9 +70,9 @@ def _html(e: Email) -> str:
         label, url = escape(e.button[0]), escape(e.button[1], quote=True)
         button = (
             f'<table role="presentation" cellpadding="0" cellspacing="0" style="margin:8px 0 20px;"><tr>'
-            f'<td align="center" bgcolor="{BRAND}" style="border-radius:8px;">'
+            f'<td align="center" bgcolor="{BUTTON}" style="border-radius:8px;border:1px solid {BUTTON};">'
             f'<a href="{url}" target="_blank" style="display:inline-block;padding:14px 28px;font-size:15px;'
-            f'font-weight:600;color:#ffffff;text-decoration:none;border-radius:8px;">{label}</a>'
+            f'font-weight:700;color:#ffffff;text-decoration:none;border-radius:8px;background:{BUTTON};">{label}</a>'
             f'</td></tr></table>'
             f'<p style="margin:0 0 20px;font-size:12px;line-height:18px;color:{MUTED};">'
             f'Button not working? Copy this link into your browser:<br>'
