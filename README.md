@@ -14,7 +14,7 @@ Under the hood it is an **agentic RAG** system (Retrieval-Augmented Generation: 
 
 The demo company is **NovaRetail Technologies Pvt. Ltd.** Its sample IT knowledge base is in [sample-documents/](sample-documents/).
 
-> **Status:** the application (backend + frontend) is built and tested. It also runs on a **Kubernetes lab on AWS**: Docker images built by GitHub Actions, deployed by Argo CD onto a kind cluster on one EC2 server, monitored with Prometheus and Grafana. The lab is created and deleted on demand; see **[LAB-SETUP.md](LAB-SETUP.md)** for every command.
+> **Status:** the application (backend + frontend) is built and tested. It also runs on a **Kubernetes lab on AWS**: Docker images built by GitHub Actions, deployed by Argo CD onto a Kubernetes cluster on one EC2 server, monitored with Prometheus and Grafana. The lab is created and deleted on demand; see **[LAB-SETUP.md](LAB-SETUP.md)** for every command.
 
 ---
 
@@ -68,6 +68,8 @@ It can't open Users, Audit logs, Settings or the Dashboard, so it can't create m
 | Conversation history | Add, deactivate and change users | Open **any** company's admin panel and chat |
 | Polite refusal for off-topic questions | Read the audit log and dashboard | See platform-wide audit entries |
 | | Run eval test suites | |
+
+![Mogo chat: an answer with numbered sources, the LLM judge's score and "How Mogo found this"](readme_Images/Mogo_chat_pannel.png)
 
 ---
 
@@ -153,7 +155,7 @@ flowchart LR
     DEV -->|"new tag in<br/>overlays/lab"| REPO["This GitHub repo<br/>deployment/k8s"]
 
     subgraph EC2["AWS EC2 Ubuntu server (one lab host)"]
-        subgraph KIND["kind Kubernetes cluster"]
+        subgraph K8S["Kubernetes cluster"]
             TR["Traefik ingress<br/>ports 80/443"]
             ARGO["Argo CD"]
             FE["frontend pod<br/>(nginx)"]
@@ -163,12 +165,12 @@ flowchart LR
             TR -->|"/api"| BE
             ARGO -->|deploys| FE
             ARGO -->|deploys| BE
-            MON -.->|watches| KIND
+            MON -.->|watches| K8S
         end
     end
 
     REPO -->|"pulled by<br/>(read-only deploy key)"| ARGO
-    DH -->|images| KIND
+    DH -->|images| K8S
     USER["Website visitors"] -->|HTTP| TR
     ADMIN["You, via SSH tunnel"] -.-> ARGO
     ADMIN -.-> MON
@@ -179,7 +181,7 @@ flowchart LR
 
 **In plain words:**
 
-- **Terraform** creates the AWS pieces: a private network (VPC), a firewall and one `m7i-flex.large` Ubuntu server. **Ansible** then installs everything on that server with one command: Docker, a one-node **kind** Kubernetes cluster, **Traefik**, **Argo CD** and the monitoring stack.
+- **Terraform** creates the AWS pieces: a private network (VPC), a firewall and one `m7i-flex.large` Ubuntu server. **Ansible** then installs everything on that server with one command: Docker, a single-node **Kubernetes** cluster, **Traefik**, **Argo CD** and the monitoring stack.
 - **GitHub Actions** tests every pull request. On `main` it also builds both Docker images, scans them with **Trivy** (it stops if there's a critical security hole) and pushes them to **Docker Hub**, tagged with the commit ID. It never logs in to the cluster.
 - **Argo CD** watches `deployment/k8s/overlays/lab` on `main`. When the files change, for example a new image tag, it updates the cluster to match. Git is the single source of truth.
 - **Traefik** is the front door. It sends `/api` to the backend and everything else to the frontend. Only ports 80/443 (the website) and 22 (SSH, your IP only) are open.
@@ -190,6 +192,62 @@ This is a **single-server learning lab**, not a highly available production setu
 | Argo CD | Grafana |
 |---|---|
 | ![Argo CD dashboard on the lab](readme_Images/argo-cd.png) | ![Grafana dashboard on the lab](readme_Images/promethus-grafana.png) |
+
+### CI/CD pipeline
+
+```mermaid
+flowchart LR
+    PR["Pull request"] --> T["Tests<br/>pytest · Vitest · lint"]
+    PR --> SQ["SonarCloud<br/>code quality"]
+    T --> M{"Merged<br/>to main?"}
+    SQ --> M
+    M -->|yes| B["Build images<br/>backend · frontend"]
+    B --> TV["Trivy scan<br/>stop on CRITICAL"]
+    TV --> DH["Push to Docker Hub<br/>tag = commit SHA"]
+    DH --> TAG["New tag in<br/>overlays/lab (PR)"]
+    TAG --> ARGO["Argo CD sync"]
+    ARGO --> K8S["Kubernetes<br/>rolling update"]
+    ARGO -.->|planned| MAIL["Email:<br/>sync succeeded / failed"]
+```
+
+| Stage | Tool | What happens |
+|---|---|---|
+| **Continuous integration** | GitHub Actions ([ci.yml](.github/workflows/ci.yml)) | Every pull request runs the backend tests (pytest), builds the frontend and runs a SonarCloud scan. A failing check blocks the merge. |
+| **Build and scan** | Docker + Trivy | On `main`, both images are built and scanned. A **critical** vulnerability stops the pipeline before anything is published. |
+| **Publish** | Docker Hub | Images are pushed as `mogo-backend:<commit SHA>` and `mogo-frontend:<commit SHA>`, never `latest`, so every running version maps to one exact commit. |
+| **Continuous delivery** | Argo CD (GitOps) | The new tag is written to `deployment/k8s/overlays/lab` through a pull request. Argo CD sees the change in Git and updates the cluster within about 3 minutes. |
+| **Rollback** | Git | Revert the tag commit. Argo CD rolls the cluster back to the previous version. |
+
+CI has **no access to the cluster**: it only publishes images. The cluster pulls its desired state from Git, so Git is the single source of truth.
+
+### Kubernetes
+
+Mogo runs on a single-node Kubernetes cluster, set up the same way every time by Ansible. Everything is described in Git and applied by Argo CD.
+
+| Namespace | What runs there |
+|---|---|
+| `mogo` | The app: **frontend** Deployment (nginx, non-root), **backend** Deployment (FastAPI) with a 2 Gi PersistentVolumeClaim for uploaded files, their Services, and an **Ingress** |
+| `traefik` | **Traefik** ingress controller: the only public entry point (ports 80/443). Sends `/api` to the backend and everything else to the frontend |
+| `argocd` | **Argo CD**: keeps the `mogo` namespace matching Git (auto-sync, prune, self-heal) |
+| `monitoring` | **Prometheus**, **Grafana** and **Alertmanager** (kube-prometheus-stack) |
+
+- **Kustomize**: `deployment/k8s/base` holds the shared manifests; `overlays/lab` pins the exact image tags for the lab.
+- **Health probes**: Kubernetes restarts a pod whose liveness check fails, and only sends traffic to pods whose readiness check passes (`/health` and `/ready` on the backend).
+- **Resource limits**: every pod has CPU and memory requests and limits, so one component can't starve the others.
+- **Secrets**: API keys reach the backend from a Kubernetes Secret built from `.env`. They are never stored in Git.
+- **Self-healing**: if someone changes the cluster by hand, Argo CD puts it back to what Git says.
+- **Helm**: Traefik, Argo CD and the monitoring stack are installed from pinned Helm chart versions.
+
+### Email notifications
+
+| Email | Sent to | When | Status |
+|---|---|---|---|
+| **Password reset** | The user | They click *Forgot password?* | ✅ Working |
+| **Demo fully used** (with a one-click *Reset demo* link) | The owner | The public demo account's last question is answered | ✅ Working |
+| **Deployment succeeded / failed** | The team | Argo CD finishes syncing a new version, or a sync fails | 🛠️ Planned (Argo CD Notifications is installed; the email channel isn't set up yet) |
+| **Monitoring alerts** (pod crash-looping, high memory, node down) | The team | Prometheus fires an alert rule | 🛠️ Planned (Alertmanager is installed; the email receiver isn't set up yet) |
+
+All email goes through one SMTP account (Gmail with an app password). Its login lives only in `.env` and Kubernetes Secrets, never in Git.
 
 > The original notebook prototype's design is in [readme_Images/rag_architecture.png](readme_Images/rag_architecture.png). The current app grew from it: it adds guardrails, a topic guard, an LLM judge and an output guard, and it uses Gemini embeddings instead of the local model shown there.
 
@@ -297,7 +355,7 @@ The company is **never taken from the request body**. It always comes from the s
 | Cloud | AWS EC2 (Ubuntu), VPC, Security Group, EBS | One cost-conscious lab server |
 | Infrastructure as code | Terraform (state in S3) | Creates and deletes the AWS pieces repeatably |
 | Server setup | Ansible (run from a Docker container on Windows) | Installs everything on the server with one command |
-| Kubernetes | kind (one node) + Kustomize | A real Kubernetes cluster on a single server |
+| Kubernetes | Single-node Kubernetes + Kustomize | A real Kubernetes cluster on a single server |
 | Ingress | Traefik (Helm) | Routes `/api` to the backend and `/` to the frontend |
 | GitOps | Argo CD (Helm) | Deploys whatever is on `main`, and puts back manual changes |
 | Monitoring | kube-prometheus-stack: Prometheus, Grafana, Alertmanager (Helm) | Metrics and dashboards for the server, the cluster and each pod |
@@ -321,11 +379,10 @@ The company is **never taken from the request body**. It always comes from the s
 │
 ├── infrastructure/
 │   ├── terraform/                ← AWS: network, firewall, EC2 server (modules + environments/lab)
-│   └── ansible/                  ← server setup: roles common, docker, k8s_tools, kind_cluster,
-│                                    traefik, argocd, monitoring + start/stop-lab.ps1 helpers
+│   └── ansible/                  ← server setup: OS hardening, Docker, Kubernetes tools, the cluster,
+│                                    Traefik, Argo CD, monitoring + start/stop-lab.ps1 helpers
 │
 ├── deployment/
-│   ├── kind/                     ← kind cluster config (one node, ports 80/443)
 │   ├── helm-values/              ← settings for Traefik, Argo CD and the monitoring stack
 │   ├── k8s/
 │   │   ├── base/                 ← Deployments, Services, Ingress, storage for backend + frontend
@@ -481,7 +538,7 @@ terraform -chdir=infrastructure/terraform/environments/lab apply
 # 2. Start it and write its IP into the Ansible inventory
 .\infrastructure\ansible\start-lab.ps1
 
-# 3. Install Docker, kind, Traefik, Argo CD, Prometheus and Grafana
+# 3. Install Docker, the Kubernetes cluster, Traefik, Argo CD, Prometheus and Grafana
 .\infrastructure\ansible\ansible.ps1 ansible-playbook playbooks/site.yml
 
 # 4. Add the backend secrets and the Argo CD deploy key (see LAB-SETUP.md, steps 4-5)
@@ -558,11 +615,11 @@ This runs safety cases (prompt injection, off-topic questions, greetings) plus N
 - **Background work runs inside the API process** (FastAPI BackgroundTasks). A restart interrupts running uploads or evals. These are marked failed at startup and can be retried.
 - **Original files are stored on local disk** (`backend/storage/`, a 2 Gi volume on the lab), not in cloud storage.
 - **Gemini free tier is slow under load.** The eval runner waits and retries when Gemini is busy.
-- **The lab is a single server.** EC2 + kind on one machine is not highly available: if the server stops, the site, Argo CD and monitoring all stop.
+- **The lab is a single server.** One EC2 machine running a single-node Kubernetes cluster is not highly available: if the server stops, the site, Argo CD and monitoring all stop.
 - **The lab has no HTTPS yet.** The site is served over plain HTTP on the server's IP. Keep `APP_ENV` non-production there, or login cookies (HTTPS-only in production) won't work.
 - **The server's IP changes on every start**, so the site address changes too (no domain or Elastic IP yet).
 - **Image tags are updated by hand.** CI pushes new images, but the tag in `overlays/lab` is changed through a pull request, not automatically.
-- **No email alerts yet.** Alertmanager is installed but has no email receiver configured.
+- **Deployment and monitoring emails aren't set up yet.** Argo CD Notifications and Alertmanager are installed, but their email channels aren't configured (see [Email notifications](#email-notifications)).
 - **The demo is shared.** Everyone using the public demo login shares the same 4 questions until the owner resets it, and sees the documents other visitors uploaded.
 - **Reset emails come from one Gmail account** over SMTP. Gmail allows about 500 emails a day and may put the first ones in spam. A real email service (SES, SendGrid) would be the production choice.
 
@@ -592,8 +649,8 @@ This runs safety cases (prompt injection, off-topic questions, greetings) plus N
 - [x] Dockerfiles for backend and frontend (non-root)
 - [x] GitHub Actions CI (tests, SonarCloud, Trivy, image publish to Docker Hub)
 - [x] Terraform (AWS VPC, firewall, EC2) with remote state in S3
-- [x] Ansible (Ubuntu hardening, Docker, kind, Helm installs)
-- [x] kind Kubernetes + Kustomize manifests + Traefik ingress
+- [x] Ansible (Ubuntu hardening, Docker, Kubernetes, Helm installs)
+- [x] Kubernetes + Kustomize manifests + Traefik ingress
 - [x] Argo CD (GitOps) with a read-only deploy key
 - [x] Prometheus + Grafana + Alertmanager monitoring
 - [x] Step-by-step lab guide ([LAB-SETUP.md](LAB-SETUP.md))
@@ -601,7 +658,7 @@ This runs safety cases (prompt injection, off-topic questions, greetings) plus N
 **Later:**
 
 - [ ] CI updates image tags in Git automatically (full GitOps loop)
-- [ ] Email notifications from Argo CD and Alertmanager
+- [ ] Email notifications from Argo CD (deployment succeeded / failed) and Alertmanager (monitoring alerts)
 - [ ] HTTPS with a domain name (cert-manager)
 - [ ] Prometheus metrics from the Mogo backend itself
 - [x] Password reset command
