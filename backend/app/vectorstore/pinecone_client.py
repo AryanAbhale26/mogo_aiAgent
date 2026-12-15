@@ -1,3 +1,4 @@
+
 """The document knowledge base: vectors in Pinecone, permissions and status in MongoDB.
 
 Pinecone is only a search index. Before any search result reaches the agent, MongoDB
@@ -8,6 +9,7 @@ so one company's search never even looks at another company's vectors.
 
 from collections.abc import Iterable
 from dataclasses import dataclass
+from pathlib import Path
 from typing import Any, Protocol
 
 from bson import ObjectId
@@ -115,7 +117,9 @@ class PineconeRetriever:
             chunks.append(
                 KBChunk(
                     content=str(meta.get("text", "")),
-                    source=doc.get("title") or doc.get("original_filename") or str(meta.get("filename", "unknown")),
+                    # Same name as the chat's document picker: the title, else the file name without extension.
+                    source=doc.get("title") or Path(doc.get("original_filename") or "").stem
+                    or str(meta.get("filename", "unknown")),
                     page=int(page) if isinstance(page, (int, float)) else None,
                     metadata={k: v for k, v in meta.items() if k != "text"} | {"score": score},
                 )

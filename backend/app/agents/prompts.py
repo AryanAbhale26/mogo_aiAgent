@@ -96,6 +96,12 @@ If the message actually needs facts, say you can look it up if they ask a specif
 Message:
 {question}"""
 
+# When the user picked documents in "Search in:" (the web is never searched then).
+INSUFFICIENT_IN_CHOSEN_DOCS = (
+    "The document(s) you picked don't seem to cover this, so I won't guess. Pick other documents, "
+    "or set \"Search in\" back to All documents to search everything (including the web)."
+)
+
 INSUFFICIENT_ANSWER = (
     "I couldn't find enough reliable evidence in the company knowledge base or on the web "
     "to answer this confidently. Try adding more details, such as the team, system, document "

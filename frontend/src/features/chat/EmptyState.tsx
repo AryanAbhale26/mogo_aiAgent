@@ -1,11 +1,12 @@
 import { Link } from 'react-router'
 import { useAuth } from '../../auth/useAuth'
 
+// Questions the NovaRetail sample knowledge base can answer (sample-documents/), so a first try works.
 const SUGGESTIONS = [
   'How do I reset my company password?',
-  'What is our leave policy?',
   'How do I connect to the VPN?',
-  'Summarise the steps for onboarding a new hire',
+  'Who approves a new laptop request?',
+  'What should I do if I see a ransomware alert?',
 ]
 
 export function EmptyState({ onPick, disabled }: { onPick: (q: string) => void; disabled: boolean }) {

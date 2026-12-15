@@ -199,8 +199,10 @@ class AgentNodes:
         return {"answer": answer, "source_used": "direct", "evidence": [], "trace": step("final", "direct")}
 
     def answer_insufficient(self, state: AgentState) -> dict:
-        return {"answer": prompts.INSUFFICIENT_ANSWER, "source_used": "insufficient_evidence", "evidence": [],
-                "trace": step("final", "insufficient_evidence")}
+        chosen = bool(state.get("document_ids"))
+        answer = prompts.INSUFFICIENT_IN_CHOSEN_DOCS if chosen else prompts.INSUFFICIENT_ANSWER
+        return {"answer": answer, "source_used": "insufficient_evidence", "evidence": [],
+                "trace": step("final", "insufficient_evidence", "not in the chosen documents" if chosen else "")}
 
     # --- decisions (edges) -------------------------------------------------
     @staticmethod
