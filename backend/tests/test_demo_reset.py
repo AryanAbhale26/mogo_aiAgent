@@ -167,7 +167,7 @@ def test_opening_the_link_only_shows_a_preview(client, db, mailer):
                               "documents": 1, "conversations": 1}
 
 
-def test_reset_wipes_demo_data_keeps_samples_and_refills(client, db, mailer):
+def test_reset_clears_every_document_and_chat_in_the_demo_company(client, db, mailer):
     make_demo(db, limit=1)
     upload(client, login(client, "admin@example.com"), ("vpn.txt", VPN_TEXT.encode()))
     demo = login(client, "demo@example.com")
@@ -176,12 +176,10 @@ def test_reset_wipes_demo_data_keeps_samples_and_refills(client, db, mailer):
 
     result = client.post("/api/demo/reset", json={"token": reset_token(mailer)})
     assert result.status_code == 200
-    assert result.json() == {"documents_deleted": 1, "documents_kept": 0, "conversations_deleted": 1,
+    assert result.json() == {"documents_deleted": 2, "documents_kept": 0, "conversations_deleted": 1,
                              "questions_left": 1}
-    demo_id = str(user_service.get_by_email(db, "demo@example.com")["_id"])
-    assert db.documents.count_documents({}) == 1  # the real admin's sample stays
-    assert db.documents.count_documents({"uploaded_by": demo_id}) == 0
-    assert db.chat_sessions.count_documents({"user_id": demo_id}) == 0
+    assert db.documents.count_documents({}) == 0  # the other admin's upload in the demo company too
+    assert db.chat_sessions.count_documents({}) == 0
     assert db.chat_messages.count_documents({}) == 0
     assert ask(client, demo).status_code == 200  # can ask again
     assert db.audit_logs.count_documents({"action": "demo.reset"}) == 1
