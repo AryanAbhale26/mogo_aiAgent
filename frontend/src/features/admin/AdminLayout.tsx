@@ -4,13 +4,13 @@ import { Logo } from '../../components/Logo'
 import { useAuth } from '../../auth/useAuth'
 
 const SECTIONS = [
-  { to: '/admin', label: 'Dashboard', end: true },
-  { to: '/admin/documents', label: 'Documents' },
-  { to: '/admin/upload', label: 'Upload documents' },
-  { to: '/admin/ingestion', label: 'Ingestion monitor' },
-  { to: '/admin/users', label: 'Users' },
-  { to: '/admin/audit', label: 'Audit logs' },
-  { to: '/admin/settings', label: 'Settings' },
+  { to: '/admin', label: 'Dashboard', end: true, demo: false },
+  { to: '/admin/documents', label: 'Documents', demo: true },
+  { to: '/admin/upload', label: 'Upload documents', demo: true },
+  { to: '/admin/ingestion', label: 'Ingestion monitor', demo: true },
+  { to: '/admin/users', label: 'Users', demo: false },
+  { to: '/admin/audit', label: 'Audit logs', demo: false },
+  { to: '/admin/settings', label: 'Settings', demo: false },
 ]
 
 export function AdminLayout() {
@@ -23,7 +23,9 @@ export function AdminLayout() {
     <nav aria-label="Admin" className="flex h-full flex-col border-r border-rule bg-panel">
       <div className="flex items-center justify-between px-6 pt-6 pb-2">
         <Logo size={24} />
-        <span className="rounded-full bg-[#28282a] px-2 py-0.5 text-[11px] font-medium text-[#c8c8c8]">Admin</span>
+        <span className="rounded-full bg-[#28282a] px-2 py-0.5 text-[11px] font-medium text-[#c8c8c8]">
+          {user?.is_demo ? 'Demo' : 'Admin'}
+        </span>
       </div>
       {companyName && (
         <p className="px-6 text-xs text-graphite">
@@ -43,7 +45,7 @@ export function AdminLayout() {
         </button>
       )}
       <ul className="mt-5 flex-1 space-y-0.5 px-3">
-        {SECTIONS.map((s) => (
+        {SECTIONS.filter((s) => s.demo || !user?.is_demo).map((s) => (
           <li key={s.to}>
             <NavLink
               to={s.to}

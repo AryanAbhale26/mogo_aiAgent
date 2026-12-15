@@ -155,6 +155,39 @@ export async function resetPassword(token: string, newPassword: string): Promise
   if (!res.ok) throw new ApiError(await readError(res), res.status)
 }
 
+export interface DemoResetPreview {
+  email: string
+  question_limit: number
+  questions_left: number
+  documents: number
+  conversations: number
+}
+
+export interface DemoResetResult {
+  documents_deleted: number
+  documents_kept: number
+  conversations_deleted: number
+  questions_left: number
+}
+
+/** What a demo reset would wipe. Only looks; changes nothing. */
+export async function demoResetPreview(token: string): Promise<DemoResetPreview> {
+  const res = await send(`/api/demo/reset?token=${encodeURIComponent(token)}`, { method: 'GET' }, DEFAULT_TIMEOUT_MS)
+  if (!res.ok) throw new ApiError(await readError(res), res.status)
+  return (await res.json()) as DemoResetPreview
+}
+
+/** Resets the demo account with the one-time token from the owner's email. */
+export async function demoReset(token: string): Promise<DemoResetResult> {
+  const res = await send(
+    '/api/demo/reset',
+    { method: 'POST', headers: JSON_HEADERS, body: JSON.stringify({ token }) },
+    60_000, // deleting documents from Pinecone can take a little while
+  )
+  if (!res.ok) throw new ApiError(await readError(res), res.status)
+  return (await res.json()) as DemoResetResult
+}
+
 /** Ends the session on the server. Always clears the local token, even if the server can't be reached. */
 export async function logout(): Promise<void> {
   const headers = new Headers()

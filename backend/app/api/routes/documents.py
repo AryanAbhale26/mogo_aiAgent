@@ -5,7 +5,7 @@ from typing import Annotated
 from fastapi import APIRouter, BackgroundTasks, File, HTTPException, Query, Request, UploadFile, status
 from fastapi.responses import FileResponse
 
-from app.api.dependencies import DB, KB, AdminUser, AppSettings
+from app.api.dependencies import DB, KB, AdminUser, AppSettings, FullAdminUser
 from app.core.config import Settings
 from app.ingestion.files import FileRejected, check_file
 from app.ingestion.pipeline import IngestionPipeline
@@ -23,10 +23,27 @@ def _error(exc: document_service.DocumentError) -> HTTPException:
     return HTTPException(status_code=exc.status_code, detail=exc.message)
 
 
-async def _read(upload: UploadFile, settings: Settings):
-    max_bytes = settings.max_upload_mb * 1024 * 1024
+async def _read(upload: UploadFile, settings: Settings, admin: dict | None = None):
+    limit_mb = settings.demo_max_upload_mb if admin and admin.get("is_demo") else settings.max_upload_mb
+    max_bytes = limit_mb * 1024 * 1024
     data = await upload.read(max_bytes + 1)  # never read more than the limit allows
     return check_file(upload.filename, data, max_bytes)
+
+
+DEMO_NOT_YOURS = HTTPException(status_code=status.HTTP_403_FORBIDDEN,
+                               detail="In the demo you can only change documents you uploaded.")
+
+
+def _demo_must_own(db, admin: dict, document_id: str) -> None:
+    """The public demo account may only touch its own uploads, never the sample documents."""
+    if not admin.get("is_demo"):
+        return
+    try:
+        owner = document_service.uploader_of(db, admin["workspace_id"], document_id)
+    except document_service.DocumentError as exc:
+        raise _error(exc) from None
+    if owner != str(admin["_id"]):
+        raise DEMO_NOT_YOURS
 
 
 def _schedule(tasks: BackgroundTasks, db, settings: Settings, kb, job_id: str) -> None:
@@ -45,10 +62,17 @@ async def upload_documents(
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST,
                             detail=f"Upload at most {settings.max_files_per_upload} files at a time.")
     results: list[UploadResult] = []
+    demo_uploads = (db.documents.count_documents({"workspace_id": admin["workspace_id"],
+                                                  "uploaded_by": str(admin["_id"])})
+                    if admin.get("is_demo") else 0)
     for upload in files:
         name = upload.filename or "document"
+        if admin.get("is_demo") and demo_uploads >= settings.demo_max_uploads:
+            results.append(UploadResult(filename=name, error=f"The demo allows {settings.demo_max_uploads} "
+                                                             "uploaded documents. Delete one to add another."))
+            continue
         try:
-            checked = await _read(upload, settings)
+            checked = await _read(upload, settings, admin)
             document, job_id = document_service.upload(db, settings, checked, admin)
         except FileRejected as exc:
             results.append(UploadResult(filename=name, error=str(exc)))
@@ -57,6 +81,7 @@ async def upload_documents(
             results.append(UploadResult(filename=name, error=exc.message))
             continue
         _schedule(tasks, db, settings, kb, job_id)
+        demo_uploads += 1
         results.append(UploadResult(filename=name, document=document))
     return results
 
@@ -89,8 +114,9 @@ def download_document(document_id: str, db: DB, admin: AdminUser) -> FileRespons
 @router.post("/documents/{document_id}/replace", response_model=DocumentOut)
 async def replace_document(document_id: str, tasks: BackgroundTasks, db: DB, settings: AppSettings, kb: KB,
                            admin: AdminUser, file: Annotated[UploadFile, File()]) -> DocumentOut:
+    _demo_must_own(db, admin, document_id)
     try:
-        checked = await _read(file, settings)
+        checked = await _read(file, settings, admin)
         document, job_id = document_service.replace(db, settings, document_id, checked, admin)
     except FileRejected as exc:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from None
@@ -103,6 +129,7 @@ async def replace_document(document_id: str, tasks: BackgroundTasks, db: DB, set
 @router.post("/documents/{document_id}/retry", response_model=DocumentOut)
 def retry_document(document_id: str, tasks: BackgroundTasks, db: DB, settings: AppSettings, kb: KB,
                    admin: AdminUser) -> DocumentOut:
+    _demo_must_own(db, admin, document_id)
     try:
         document, job_id = document_service.retry(db, document_id, admin)
     except document_service.DocumentError as exc:
@@ -113,6 +140,7 @@ def retry_document(document_id: str, tasks: BackgroundTasks, db: DB, settings: A
 
 @router.delete("/documents/{document_id}", status_code=status.HTTP_204_NO_CONTENT)
 def delete_document(document_id: str, db: DB, settings: AppSettings, kb: KB, admin: AdminUser) -> None:
+    _demo_must_own(db, admin, document_id)
     try:
         document_service.delete(db, settings, kb, document_id, admin)
     except document_service.DocumentError as exc:
@@ -128,7 +156,7 @@ def list_jobs(db: DB, admin: AdminUser, page: PageNo = 1, page_size: PageSize = 
 
 
 @router.get("/settings", response_model=SettingsOut)
-def get_settings_view(request: Request, settings: AppSettings, admin: AdminUser) -> SettingsOut:
+def get_settings_view(request: Request, settings: AppSettings, admin: FullAdminUser) -> SettingsOut:
     errors = getattr(request.app.state, "startup_errors", {})
     return SettingsOut(
         app_env=settings.app_env, gemini_model=settings.gemini_model,

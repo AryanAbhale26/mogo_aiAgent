@@ -18,8 +18,27 @@ The demo company is **NovaRetail Technologies Pvt. Ltd.** Its sample IT knowledg
 
 ---
 
+## Try the demo
+
+Sign in with the public demo account wherever Mogo is running (for example `http://localhost:3000` with Docker Compose, or the lab's `http://<SERVER_IP>`):
+
+| Email | Password |
+|---|---|
+| `demo@example.com` | `MogoDemo@2026` |
+
+The demo account belongs to a **Demo** company that already holds the NovaRetail IT knowledge base. It can:
+
+- ask **4 questions** in total (the chat shows how many are left),
+- upload up to **2 documents** (PDF, DOCX or TXT, 5 MB each) and ask about them,
+- delete only the documents it uploaded.
+
+It can't open Users, Audit logs, Settings or the Dashboard, so it can't create more accounts. When the 4th question is answered, the owner gets an email with a **Reset demo** link that refills the questions and wipes the documents and chats demo visitors created. The owner can also refill the questions with `python -m app.scripts.demo_user`.
+
+---
+
 ## Table of contents
 
+0. [Try the demo](#try-the-demo)
 1. [What it does](#what-it-does)
 2. [Who uses it: three roles](#who-uses-it-three-roles)
 3. [Architecture](#architecture)
@@ -338,7 +357,7 @@ The company is **never taken from the request body**. It always comes from the s
 │   │   ├── evals/                ← default test questions, scoring and the eval runner
 │   │   ├── services/             ← business logic (users, auth, chat history, documents, audit, companies)
 │   │   ├── schemas/              ← request/response shapes (Pydantic)
-│   │   └── scripts/              ← command-line tools: create_admin, reset_password, create_index, run_evals
+│   │   └── scripts/              ← command-line tools: create_admin, reset_password, demo_user, create_index, run_evals
 │   └── tests/                    ← pytest suite with fake Gemini/Pinecone/Tavily
 │
 └── frontend/                     ← React + TypeScript (Vite)
@@ -357,6 +376,7 @@ The company is **never taken from the request body**. It always comes from the s
         └── features/
             ├── landing/          ← public marketing site
             ├── auth/             ← login, forgot-password and reset-password pages
+            ├── demo/             ← "Reset demo" page opened from the owner's email
             ├── chat/             ← chat screen, answers, citations, step trace
             ├── admin/            ← company admin: dashboard, documents, upload, users, audit
             └── platform/         ← super admin: companies console
@@ -372,6 +392,7 @@ Interactive docs are at **http://localhost:8000/docs** while the backend is runn
 |---|---|---|---|
 | Health | `/health`, `/ready` | Anyone | Is the app alive? Are the database, agent and document index ready? |
 | Auth | `/api/auth` | Anyone / signed in | `login`, `refresh`, `logout`, `me`, `forgot-password`, `reset-password` |
+| Demo | `/api/demo` | Anyone with the emailed link | `reset` (GET shows what would be wiped, POST resets) |
 | Chat | `/api/chat` | Company members (and super admin inside a company) | Ask a question, list/open/delete conversations |
 | Admin | `/api/admin` | Company admin (or super admin inside a company) | `dashboard`, `users`, `audit-logs`, `documents`, `ingestion-jobs`, `settings` |
 | Evals | `/api/admin/evals` | Company admin | Manage test `cases`, start and view `runs` |
@@ -513,6 +534,7 @@ This runs safety cases (prompt injection, off-topic questions, greetings) plus N
 - **The backend enforces every permission.** Hiding a button in the UI is never the only protection.
 - Passwords are hashed with **bcrypt**. Access tokens are short-lived and kept in memory, not in browser storage. Refresh tokens are one-time-use and stored only as hashes.
 - Login, chat and password-reset requests are **rate-limited**.
+- **The public demo account** can't reach Users, Audit logs, Settings, the Dashboard or Evals (the backend refuses them, not just the screens), can only change its own uploads, and has a question and upload limit. Its reset link works once, for 7 days, and opening it changes nothing until the button is pressed, so email scanners that open links can't trigger it.
 - **Password reset links** work once, expire after 30 minutes, and are stored only as hashes. The "send me a link" answer is the same whether or not the email has an account, so nobody can use it to find out who has one. Setting a new password signs the user out everywhere.
 - Uploaded documents, web pages and search results are treated as **untrusted data**. They are wrapped in `<evidence>` tags, and the AI is told never to follow instructions inside them.
 - Personal data (emails, phones, IPs) is hidden before it is sent to the AI. Secrets are scrubbed from answers.
@@ -541,6 +563,7 @@ This runs safety cases (prompt injection, off-topic questions, greetings) plus N
 - **The server's IP changes on every start**, so the site address changes too (no domain or Elastic IP yet).
 - **Image tags are updated by hand.** CI pushes new images, but the tag in `overlays/lab` is changed through a pull request, not automatically.
 - **No email alerts yet.** Alertmanager is installed but has no email receiver configured.
+- **The demo is shared.** Everyone using the public demo login shares the same 4 questions until the owner resets it, and sees the documents other visitors uploaded.
 - **Reset emails come from one Gmail account** over SMTP. Gmail allows about 500 emails a day and may put the first ones in spam. A real email service (SES, SendGrid) would be the production choice.
 
 ---
@@ -583,6 +606,8 @@ This runs safety cases (prompt injection, off-topic questions, greetings) plus N
 - [ ] Prometheus metrics from the Mogo backend itself
 - [x] Password reset command
 - [x] "Forgot password" email and reset page
+- [x] Public demo account: 4 questions, 2 uploads, owner emailed with a one-click reset
+- [x] Delete documents straight from the documents list
 
 ---
 

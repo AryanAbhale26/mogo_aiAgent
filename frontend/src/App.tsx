@@ -3,6 +3,7 @@ import { RequireAuth } from './auth/RequireAuth'
 import { AdminLayout } from './features/admin/AdminLayout'
 import { AuditLogsPage } from './features/admin/AuditLogsPage'
 import { DashboardPage } from './features/admin/DashboardPage'
+import { NotForDemo } from './features/admin/NotForDemo'
 import { DocumentDetailPage } from './features/admin/DocumentDetailPage'
 import { DocumentsPage } from './features/admin/DocumentsPage'
 import { IngestionPage } from './features/admin/IngestionPage'
@@ -12,6 +13,7 @@ import { UsersPage } from './features/admin/UsersPage'
 import { ForgotPasswordPage } from './features/auth/ForgotPasswordPage'
 import { LoginPage } from './features/auth/LoginPage'
 import { ResetPasswordPage } from './features/auth/ResetPasswordPage'
+import { DemoResetPage } from './features/demo/DemoResetPage'
 import { ChatPage } from './features/chat/ChatPage'
 import { LandingPage } from './features/landing/LandingPage'
 import { CompaniesPage } from './features/platform/CompaniesPage'
@@ -28,6 +30,7 @@ export default function App() {
       <Route path="/login" element={<LoginPage />} />
       <Route path="/forgot-password" element={<ForgotPasswordPage />} />
       <Route path="/reset-password" element={<ResetPasswordPage />} />
+      <Route path="/demo-reset" element={<DemoResetPage />} />
       {/* Company employees and admins use the chat; the super admin can too, inside a company they opened. */}
       <Route
         path="/portal"
@@ -46,14 +49,14 @@ export default function App() {
           </RequireAuth>
         }
       >
-        <Route index element={<DashboardPage />} />
+        <Route index element={<NotForDemo><DashboardPage /></NotForDemo>} />
         <Route path="documents" element={<DocumentsPage />} />
         <Route path="documents/:documentId" element={<DocumentDetailPage />} />
         <Route path="upload" element={<UploadPage />} />
         <Route path="ingestion" element={<IngestionPage />} />
-        <Route path="users" element={<UsersPage />} />
-        <Route path="audit" element={<AuditLogsPage />} />
-        <Route path="settings" element={<SettingsPage />} />
+        <Route path="users" element={<NotForDemo><UsersPage /></NotForDemo>} />
+        <Route path="audit" element={<NotForDemo><AuditLogsPage /></NotForDemo>} />
+        <Route path="settings" element={<NotForDemo><SettingsPage /></NotForDemo>} />
       </Route>
       {/* Mogo's super admin only: companies and their admins. No company data lives here. */}
       <Route

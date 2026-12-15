@@ -51,6 +51,11 @@ def job_out(job: dict, filename: str) -> JobOut:
     )
 
 
+def uploader_of(db: Database, workspace_id: str, document_id: str) -> str:
+    """Who uploaded this document (raises "not found" for other companies' documents)."""
+    return _get(db, workspace_id, document_id)["uploaded_by"]
+
+
 def _get(db: Database, workspace_id: str, document_id: str) -> dict:
     """A document only if it belongs to this workspace (others look like "not found")."""
     doc = (db.documents.find_one({"_id": ObjectId(document_id), "workspace_id": workspace_id})

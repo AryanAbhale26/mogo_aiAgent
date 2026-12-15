@@ -37,6 +37,7 @@ def to_out(doc: dict, workspace_name: str | None = None) -> UserOut:
         workspace_name=workspace_name,
         question_limit=doc.get("question_limit"),
         questions_left=doc.get("questions_left") if doc.get("question_limit") is not None else None,
+        is_demo=bool(doc.get("is_demo")),
     )
 
 
