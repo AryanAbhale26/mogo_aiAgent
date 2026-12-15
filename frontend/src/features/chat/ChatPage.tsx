@@ -1,4 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
+import { Link } from 'react-router'
+import { useAuth } from '../../auth/useAuth'
 import { Logo } from '../../components/Logo'
 import { Sidebar } from '../../components/Sidebar'
 import { newId, useConversations } from '../../hooks/useConversations'
@@ -26,6 +28,13 @@ export function ChatPage() {
   const [failure, setFailure] = useState<Failure | null>(null)
   const [now, setNow] = useState(() => Date.now())
   const [menuOpen, setMenuOpen] = useState(false)
+  // Demo accounts can ask a fixed number of questions; null means unlimited.
+  const { user } = useAuth()
+  const limit = user?.question_limit ?? null
+  // The server's latest count after a question; until then, what sign-in reported.
+  const [leftAfterAsk, setQuestionsLeft] = useState<number | null>(null)
+  const questionsLeft = limit === null ? null : (leftAfterAsk ?? user?.questions_left ?? 0)
+  const usedUp = questionsLeft !== null && questionsLeft <= 0
   const abortRef = useRef<AbortController | null>(null)
   const endRef = useRef<HTMLDivElement>(null)
 
@@ -46,6 +55,7 @@ export function ChatPage() {
     setPending({ conversationId, question, startedAt: Date.now() })
     try {
       const res = await askQuestion(question, conversationId, controller.signal)
+      if (res.questions_left !== undefined && res.questions_left !== null) setQuestionsLeft(res.questions_left)
       // Only show the answer if the user is still looking at the conversation it belongs to.
       if (activeRef.current === conversationId) {
         if (conversationId === null) setActive(res.session_id)
@@ -54,6 +64,10 @@ export function ChatPage() {
       void reload()
     } catch (err) {
       if (err instanceof DOMException && err.name === 'AbortError') return
+      if (limit !== null && err instanceof ApiError && err.status === 403) {
+        setQuestionsLeft(0) // the demo allowance is used up; the banner explains it
+        return
+      }
       const message = err instanceof ApiError ? err.message : 'Something went wrong. Try again.'
       setFailure({ conversationId, question, message })
     } finally {
@@ -63,7 +77,7 @@ export function ChatPage() {
   }
 
   function ask(question: string) {
-    if (pending) return
+    if (pending || usedUp) return
     append({ id: newId(), role: 'user', content: question, createdAt: Date.now() })
     void run(activeId, question)
   }
@@ -128,7 +142,7 @@ export function ChatPage() {
         <main className="flex-1 overflow-y-auto">
           <div className="mx-auto w-full max-w-3xl px-5 py-8 sm:px-8">
             {messages.length === 0 && !showPending && !loading && !activeId ? (
-              <EmptyState onPick={ask} disabled={!!pending} />
+              <EmptyState onPick={ask} disabled={!!pending || usedUp} />
             ) : (
               <div className="space-y-8">
                 {loading && (
@@ -172,7 +186,10 @@ export function ChatPage() {
 
         <div className="bg-paper px-5 pt-2 pb-4 sm:px-8">
           <div className="mx-auto max-w-3xl">
-            <Composer onSubmit={ask} disabled={!!pending} />
+            {limit !== null && (
+              <DemoAllowance left={questionsLeft ?? 0} limit={limit} />
+            )}
+            <Composer onSubmit={ask} disabled={!!pending} locked={usedUp} />
             <p className="mt-2 text-center text-[0.7rem] text-graphite">
               Mogo answers from your company documents and can make mistakes. Check the sources.
             </p>
@@ -180,5 +197,27 @@ export function ChatPage() {
         </div>
       </div>
     </div>
+  )
+}
+
+function DemoAllowance({ left, limit }: { left: number; limit: number }) {
+  if (left <= 0) {
+    return (
+      <div role="status" className="mb-3 rounded-2xl bg-signal-soft px-4 py-3 text-center">
+        <p className="text-sm font-semibold text-signal">You've used all {limit} demo questions.</p>
+        <p className="mt-1 text-sm text-graphite">
+          Like what you saw?{' '}
+          <Link to="/contact" className="font-semibold underline underline-offset-4">
+            Contact us
+          </Link>{' '}
+          to get Mogo for your company.
+        </p>
+      </div>
+    )
+  }
+  return (
+    <p role="status" className="mb-2 text-center text-xs font-semibold text-graphite">
+      Demo: {left} of {limit} questions left
+    </p>
   )
 }

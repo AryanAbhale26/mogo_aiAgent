@@ -8,12 +8,14 @@ from app.api.dependencies import DB, CompanyUser, chat_rate_limit, get_chat_serv
 from app.schemas.chat import ChatRequest, ChatTurnResponse, SessionDetail, SessionOut
 from app.schemas.common import Page
 from app.services import chat_history_service as history
+from app.services import user_service
 from app.services.chat_service import ChatService
 
 logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/api/chat", tags=["chat"])
 
 NOT_FOUND = HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Conversation not found.")
+DEMO_USED_UP = "You've used all your demo questions. Contact us to get Mogo for your company."
 
 
 # Plain "def": FastAPI runs it in a worker thread, so the slow agent call doesn't block other requests.
@@ -25,21 +27,29 @@ def chat(
     service: Annotated[ChatService, Depends(get_chat_service)],
 ) -> ChatTurnResponse:
     user_id = str(user["_id"])
+    # Demo accounts have a fixed number of questions. Take one before doing any work.
+    try:
+        questions_left = user_service.take_question(db, user)
+    except user_service.QuestionLimitReached:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=DEMO_USED_UP) from None
     try:
         session_id = history.start_or_continue(db, user_id, user["workspace_id"], body.session_id, body.question)
     except history.SessionNotFound:
+        user_service.give_back_question(db, user)
         raise NOT_FOUND from None
     user_message_id = history.add_user_message(db, user_id, session_id, body.question)
 
     try:
         response = service.ask(body.question, user["workspace_id"])
     except LLMBusyError:
+        user_service.give_back_question(db, user)
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
             detail="The AI service is busy right now. Wait about a minute and try again.",
         ) from None
     except Exception:
         logger.exception("chat request failed")
+        user_service.give_back_question(db, user)
         raise HTTPException(
             status_code=status.HTTP_502_BAD_GATEWAY,
             detail="The assistant couldn't finish this answer because an external service failed. Try again.",
@@ -47,7 +57,7 @@ def chat(
 
     assistant_message_id = history.add_assistant_message(db, user_id, session_id, response)
     return ChatTurnResponse(**response.model_dump(), session_id=session_id, user_message_id=user_message_id,
-                            assistant_message_id=assistant_message_id)
+                            assistant_message_id=assistant_message_id, questions_left=questions_left)
 
 
 @router.get("/sessions", response_model=Page[SessionOut])

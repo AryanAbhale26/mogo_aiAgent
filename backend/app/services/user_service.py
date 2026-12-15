@@ -3,6 +3,7 @@
 import re
 
 from bson import ObjectId
+from pymongo import ReturnDocument
 from pymongo.database import Database
 from pymongo.errors import DuplicateKeyError
 
@@ -34,6 +35,8 @@ def to_out(doc: dict, workspace_name: str | None = None) -> UserOut:
         last_login_at=as_utc(doc["last_login_at"]) if doc.get("last_login_at") else None,
         workspace_id=doc.get("workspace_id"),
         workspace_name=workspace_name,
+        question_limit=doc.get("question_limit"),
+        questions_left=doc.get("questions_left") if doc.get("question_limit") is not None else None,
     )
 
 
@@ -163,3 +166,46 @@ def set_password(db: Database, *, email: str, new_password: str) -> dict:
     # Anyone still signed in with the old password is signed out.
     db.refresh_tokens.delete_many({"user_id": str(user["_id"])})
     return user
+
+
+class QuestionLimitReached(Exception):
+    pass
+
+
+def take_question(db: Database, user: dict) -> int | None:
+    """Use one question from a demo account's allowance. Returns how many are left after this one,
+    or None for normal (unlimited) accounts.
+
+    The check and the decrease are one database step, so two tabs at once can't go over the limit."""
+    if user.get("question_limit") is None:
+        return None
+    after = db.users.find_one_and_update(
+        {"_id": user["_id"], "questions_left": {"$gt": 0}},
+        {"$inc": {"questions_left": -1}},
+        return_document=ReturnDocument.AFTER,
+    )
+    if after is None:
+        raise QuestionLimitReached()
+    return after["questions_left"]
+
+
+def give_back_question(db: Database, user: dict) -> None:
+    """The answer failed (for example Gemini was busy): don't charge the demo user for it."""
+    if user.get("question_limit") is not None:
+        db.users.update_one({"_id": user["_id"]}, {"$inc": {"questions_left": 1}})
+
+
+def set_question_limit(db: Database, *, email: str, limit: int | None) -> dict:
+    """Give an account a fresh allowance of `limit` questions, or make it unlimited with None."""
+    user = get_by_email(db, email)
+    if user is None:
+        raise UserError("No user with this email.", 404)
+    if limit is None:
+        db.users.update_one({"_id": user["_id"]}, {"$unset": {"question_limit": "", "questions_left": ""},
+                                                    "$set": {"updated_at": utcnow()}})
+    else:
+        if limit < 0:
+            raise UserError("The question limit can't be negative.")
+        db.users.update_one({"_id": user["_id"]}, {"$set": {"question_limit": limit, "questions_left": limit,
+                                                            "updated_at": utcnow()}})
+    return get_by_email(db, email)

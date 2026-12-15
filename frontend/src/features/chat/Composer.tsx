@@ -4,15 +4,18 @@ export const MAX_QUESTION_CHARS = 2000
 
 interface Props {
   onSubmit: (question: string) => void
+  /** Can't send right now (an answer is on its way); typing is still allowed. */
   disabled: boolean
+  /** No more questions at all (a used-up demo account): typing is blocked too. */
+  locked?: boolean
 }
 
-export function Composer({ onSubmit, disabled }: Props) {
+export function Composer({ onSubmit, disabled, locked = false }: Props) {
   const [value, setValue] = useState('')
   const ref = useRef<HTMLTextAreaElement>(null)
   const trimmed = value.trim()
   const tooLong = value.length > MAX_QUESTION_CHARS
-  const canSend = !disabled && trimmed.length > 0 && !tooLong
+  const canSend = !disabled && !locked && trimmed.length > 0 && !tooLong
 
   // Grow with the text, up to a limit.
   useEffect(() => {
@@ -49,7 +52,8 @@ export function Composer({ onSubmit, disabled }: Props) {
         value={value}
         onChange={(e) => setValue(e.target.value)}
         onKeyDown={onKeyDown}
-        placeholder="Message Mogo"
+        placeholder={locked ? 'No demo questions left' : 'Message Mogo'}
+        disabled={locked}
         className="block max-h-[200px] w-full resize-none bg-transparent py-1.5 text-[0.97rem] leading-relaxed text-ink outline-none placeholder:text-graphite/80"
         aria-invalid={tooLong}
         aria-describedby="question-help"

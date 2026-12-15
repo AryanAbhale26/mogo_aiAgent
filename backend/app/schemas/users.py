@@ -16,6 +16,10 @@ class UserOut(BaseModel):
     last_login_at: datetime | None = None
     workspace_id: str | None = None  # None only for the SUPERADMIN
     workspace_name: str | None = None
+    # Demo accounts only: how many questions they may ask in total, and how many are left.
+    # None means unlimited (every normal account).
+    question_limit: int | None = None
+    questions_left: int | None = None
 
 
 class LoginRequest(BaseModel):
