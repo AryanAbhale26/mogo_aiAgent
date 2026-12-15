@@ -26,13 +26,13 @@ Sign in with the public demo account wherever Mogo is running (for example `http
 |---|---|
 | `demo@example.com` | `MogoDemo@2026` |
 
-The demo account belongs to a **Demo** company that already holds the NovaRetail IT knowledge base. It can:
+The demo account belongs to its own **Demo** company, which starts empty. It can:
 
 - ask **4 questions** in total (the chat shows how many are left),
-- upload up to **2 documents** (PDF, DOCX or TXT, 5 MB each) and ask about them,
+- upload up to **2 documents** (PDF, DOCX or TXT, 5 MB each) and ask about them (try the NovaRetail sample in [sample-documents/](sample-documents/)),
 - see and delete only the documents it uploaded (the chat can still answer from every document in the Demo company).
 
-It can't open Users, Audit logs, Settings or the Dashboard, so it can't create more accounts. When the 4th question is answered, the owner gets an email with a **Reset demo** link that refills the questions and wipes the documents and chats demo visitors created. The owner can also refill the questions with `python -m app.scripts.demo_user`.
+It can't open Users, Audit logs, Settings or the Dashboard, so it can't create more accounts. When the 4th question is answered, the owner gets an email with a **Reset demo** link that refills the questions and clears every document and chat in the Demo company. The owner can also refill the questions with `python -m app.scripts.demo_user`.
 
 ---
 

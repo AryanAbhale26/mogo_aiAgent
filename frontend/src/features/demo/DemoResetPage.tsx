@@ -71,10 +71,9 @@ export function DemoResetPage() {
                   </p>
                   <ul className="mt-3 list-disc pl-5 text-sm">
                     <li>give it {preview.question_limit} questions again</li>
-                    <li>delete the {preview.documents} document(s) demo visitors uploaded</li>
-                    <li>delete its {preview.conversations} conversation(s)</li>
+                    <li>delete the {preview.documents} document(s) in the Demo company</li>
+                    <li>delete the {preview.conversations} conversation(s) in the Demo company</li>
                   </ul>
-                  <p className="mt-3 text-sm">Documents you uploaded to the Demo company are kept.</p>
                 </div>
                 <div className="flex justify-center">
                   <button type="button" className="cta" disabled={busy} onClick={() => void reset()}>

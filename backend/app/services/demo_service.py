@@ -1,14 +1,13 @@
 """The public demo account: tell the owner when it's used up, and reset it from a link in that email.
 
-Reset = refill the question allowance, delete the documents the demo account uploaded
-(the sample documents someone else uploaded stay), and delete the demo account's chats.
+Reset = refill the question allowance and clear the demo company: delete every document and
+every conversation in it, so the next visitor starts from an empty company.
 
 The reset link needs no login, so it is protected like a password-reset link: a long random
 token, stored only as a hash, valid for DEMO_RESET_EXPIRE_DAYS, and usable once.
 """
 
 import logging
-import re
 from datetime import timedelta
 from html import escape
 
@@ -59,14 +58,14 @@ def notify_used_up(db: Database, settings: Settings, mailer: Mailer, user: dict)
     days = settings.demo_reset_expire_days
     text = (
         f"The Mogo demo account ({user['email']}) has used all {limit} questions.\n\n"
-        f"Open this link to reset it. Resetting gives it {limit} new questions and deletes the documents\n"
-        f"and chats the demo visitors created:\n\n{link}\n\n"
+        f"Open this link to reset it. Resetting gives it {limit} new questions and deletes every document\n"
+        f"and chat in the demo company:\n\n{link}\n\n"
         f"The link works once, for {days} days.\n\n— Mogo"
     )
     html = (
         f"<p>The Mogo demo account (<b>{escape(user['email'])}</b>) has used all {limit} questions.</p>"
-        f"<p>Resetting gives it {limit} new questions and deletes the documents and chats the demo "
-        f"visitors created.</p>"
+        f"<p>Resetting gives it {limit} new questions and deletes every document and chat in the demo "
+        f"company.</p>"
         f'<p><a href="{escape(link)}" style="display:inline-block;padding:10px 18px;background:#111;'
         f'color:#fff;text-decoration:none;border-radius:6px">Reset the demo</a></p>'
         f"<p>The link works once, for {days} days.</p><p>— Mogo</p>"
@@ -96,43 +95,39 @@ def _demo_user(db: Database, user_id: str) -> dict:
     return user
 
 
-def _demo_sessions(user_id: str) -> dict:
-    """Every conversation of the demo account: from all visits ("<id>:<visit>") and older ones ("<id>")."""
-    return {"user_id": {"$regex": f"^{re.escape(user_id)}(:|$)"}}
-
-
 def preview(db: Database, token: str) -> dict:
     """What a reset would wipe, shown on the reset page before the button is pressed."""
     user = _demo_user(db, _token_doc(db, token)["user_id"])
-    user_id = str(user["_id"])
+    ws = {"workspace_id": user["workspace_id"]}
     return {
         "email": user["email"],
         "question_limit": user.get("question_limit") or 0,
         "questions_left": user.get("questions_left") or 0,
-        "documents": db.documents.count_documents({"workspace_id": user["workspace_id"], "uploaded_by": user_id}),
-        "conversations": db.chat_sessions.count_documents(_demo_sessions(user_id)),
+        "documents": db.documents.count_documents(ws),
+        "conversations": db.chat_sessions.count_documents(ws),
     }
 
 
 def reset(db: Database, settings: Settings, kb: KnowledgeBase, token: str) -> dict:
-    """Use the link once: wipe the demo's uploads and chats, refill its questions."""
+    """Use the link once: clear every document and chat in the demo company, refill its questions."""
     found = db.demo_reset_tokens.find_one_and_delete({"token_hash": hash_token(token)})
     if found is None or as_utc(found["expires_at"]) <= utcnow():
         raise DemoResetError()
     user = _demo_user(db, found["user_id"])
     user_id = str(user["_id"])
 
+    ws = {"workspace_id": user["workspace_id"]}
     deleted_docs, kept_docs = 0, 0
-    for doc in db.documents.find({"workspace_id": user["workspace_id"], "uploaded_by": user_id}, {"_id": 1}):
+    for doc in db.documents.find(ws, {"_id": 1}):
         try:
             document_service.delete(db, settings, kb, str(doc["_id"]), user)
             deleted_docs += 1
         except document_service.DocumentError:
             kept_docs += 1  # still processing, or Pinecone failed; the next reset tries again
 
-    session_ids = [str(s["_id"]) for s in db.chat_sessions.find(_demo_sessions(user_id), {"_id": 1})]
+    session_ids = [str(s["_id"]) for s in db.chat_sessions.find(ws, {"_id": 1})]
     db.chat_messages.delete_many({"session_id": {"$in": session_ids}})
-    db.chat_sessions.delete_many(_demo_sessions(user_id))
+    db.chat_sessions.delete_many(ws)
 
     db.users.update_one({"_id": user["_id"]}, {"$set": {"questions_left": user.get("question_limit") or 0,
                                                         "updated_at": utcnow()}})
