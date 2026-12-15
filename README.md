@@ -30,7 +30,7 @@ The demo account belongs to a **Demo** company that already holds the NovaRetail
 
 - ask **4 questions** in total (the chat shows how many are left),
 - upload up to **2 documents** (PDF, DOCX or TXT, 5 MB each) and ask about them,
-- delete only the documents it uploaded.
+- see and delete only the documents it uploaded (the chat can still answer from every document in the Demo company).
 
 It can't open Users, Audit logs, Settings or the Dashboard, so it can't create more accounts. When the 4th question is answered, the owner gets an email with a **Reset demo** link that refills the questions and wipes the documents and chats demo visitors created. The owner can also refill the questions with `python -m app.scripts.demo_user`.
 
@@ -620,7 +620,7 @@ This runs safety cases (prompt injection, off-topic questions, greetings) plus N
 - **The server's IP changes on every start**, so the site address changes too (no domain or Elastic IP yet).
 - **Image tags are updated by hand.** CI pushes new images, but the tag in `overlays/lab` is changed through a pull request, not automatically.
 - **Deployment and monitoring emails aren't set up yet.** Argo CD Notifications and Alertmanager are installed, but their email channels aren't configured (see [Email notifications](#email-notifications)).
-- **The demo is shared.** Everyone using the public demo login shares the same 4 questions until the owner resets it, and sees the documents other visitors uploaded. Conversations are private: each demo sign-in only sees its own chats.
+- **The demo is shared.** Everyone using the public demo login shares the same 4 questions until the owner resets it, and the documents visitors upload. Conversations are private: each demo sign-in only sees its own chats.
 - **Reset emails come from one Gmail account** over SMTP. Gmail allows about 500 emails a day and may put the first ones in spam. A real email service (SES, SendGrid) would be the production choice.
 
 ---

@@ -186,8 +186,10 @@ def delete(db: Database, settings: Settings, kb: KnowledgeBase, document_id: str
 
 
 def list_documents(db: Database, *, workspace_id: str, page: int, page_size: int, search: str | None = None,
-                   status: str | None = None) -> tuple[list[DocumentOut], int]:
+                   status: str | None = None, uploaded_by: str | None = None) -> tuple[list[DocumentOut], int]:
     query: dict = {"workspace_id": workspace_id}
+    if uploaded_by is not None:
+        query["uploaded_by"] = uploaded_by
     if search:
         query["original_filename"] = {"$regex": re.escape(search.strip()), "$options": "i"}
     if status:
@@ -221,8 +223,12 @@ def stored_file(db: Database, workspace_id: str, document_id: str) -> tuple[Path
 
 
 def list_jobs(db: Database, *, workspace_id: str, page: int, page_size: int,
-              status: str | None = None) -> tuple[list[JobOut], int]:
+              status: str | None = None, uploaded_by: str | None = None) -> tuple[list[JobOut], int]:
     query: dict = {"workspace_id": workspace_id}
+    if uploaded_by is not None:
+        own = [str(d["_id"]) for d in db.documents.find({"workspace_id": workspace_id, "uploaded_by": uploaded_by},
+                                                        {"_id": 1})]
+        query["document_id"] = {"$in": own}
     if status:
         query["status"] = status
     total = db.ingestion_jobs.count_documents(query)

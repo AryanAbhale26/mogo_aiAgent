@@ -87,12 +87,34 @@ def test_demo_can_only_touch_its_own_documents(client, db):
     sample = upload(client, login(client, "admin@example.com"), ("vpn.txt", VPN_TEXT.encode())).json()[0]
     sample_id = sample["document"]["id"]
     demo = login(client, "demo@example.com")
-    assert client.delete(f"/api/admin/documents/{sample_id}", headers=demo).status_code == 403
-    assert client.post(f"/api/admin/documents/{sample_id}/retry", headers=demo).status_code == 403
+    assert client.delete(f"/api/admin/documents/{sample_id}", headers=demo).status_code == 404
+    assert client.post(f"/api/admin/documents/{sample_id}/retry", headers=demo).status_code == 404
     own = upload(client, demo, ("leave.txt", LEAVE_TEXT.encode())).json()[0]["document"]["id"]
     assert client.delete(f"/api/admin/documents/{own}", headers=demo).status_code == 204
-    # The demo can still see and chat with the sample documents
-    assert client.get("/api/admin/documents", headers=demo).json()["total"] == 1
+    # The sample is still there for the real admin
+    assert client.get("/api/admin/documents", headers=login(client, "admin@example.com")).json()["total"] == 1
+
+
+def test_demo_only_sees_its_own_documents_but_chat_uses_all(client, db, knowledge_base):
+    make_demo(db)
+    admin = login(client, "admin@example.com")
+    sample_id = upload(client, admin, ("vpn.txt", VPN_TEXT.encode())).json()[0]["document"]["id"]
+    demo = login(client, "demo@example.com")
+    own_id = upload(client, demo, ("leave.txt", LEAVE_TEXT.encode())).json()[0]["document"]["id"]
+
+    listed = client.get("/api/admin/documents", headers=demo).json()
+    assert [d["id"] for d in listed["items"]] == [own_id] and listed["total"] == 1
+    assert client.get(f"/api/admin/documents/{sample_id}", headers=demo).status_code == 404
+    assert client.get(f"/api/admin/documents/{sample_id}/file", headers=demo).status_code == 404
+    assert client.get(f"/api/admin/documents/{own_id}", headers=demo).status_code == 200
+    jobs = client.get("/api/admin/ingestion-jobs", headers=demo).json()["items"]
+    assert {j["document_id"] for j in jobs} == {own_id}
+
+    # The real admin still sees both
+    assert client.get("/api/admin/documents", headers=admin).json()["total"] == 2
+    # ...and the demo's chat still answers from the sample document
+    answer = client.post("/api/chat", headers=demo, json={"question": "VPN connects but sites do not load"}).json()
+    assert answer["source_used"] == "private_kb"
 
 
 def test_me_says_it_is_the_demo(client, db):
