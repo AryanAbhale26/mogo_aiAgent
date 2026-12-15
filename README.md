@@ -591,7 +591,7 @@ This runs safety cases (prompt injection, off-topic questions, greetings) plus N
 - **The backend enforces every permission.** Hiding a button in the UI is never the only protection.
 - Passwords are hashed with **bcrypt**. Access tokens are short-lived and kept in memory, not in browser storage. Refresh tokens are one-time-use and stored only as hashes.
 - Login, chat and password-reset requests are **rate-limited**.
-- **The public demo account** can't reach Users, Audit logs, Settings, the Dashboard or Evals (the backend refuses them, not just the screens), can only change its own uploads, and has a question and upload limit. Its reset link works once, for 7 days, and opening it changes nothing until the button is pressed, so email scanners that open links can't trigger it.
+- **The public demo account** keeps each visitor's chats private (conversations belong to one sign-in, not to the shared account), can't reach Users, Audit logs, Settings, the Dashboard or Evals (the backend refuses them, not just the screens), can only change its own uploads, and has a question and upload limit. Its reset link works once, for 7 days, and opening it changes nothing until the button is pressed, so email scanners that open links can't trigger it.
 - **Password reset links** work once, expire after 30 minutes, and are stored only as hashes. The "send me a link" answer is the same whether or not the email has an account, so nobody can use it to find out who has one. Setting a new password signs the user out everywhere.
 - Uploaded documents, web pages and search results are treated as **untrusted data**. They are wrapped in `<evidence>` tags, and the AI is told never to follow instructions inside them.
 - Personal data (emails, phones, IPs) is hidden before it is sent to the AI. Secrets are scrubbed from answers.
@@ -620,7 +620,7 @@ This runs safety cases (prompt injection, off-topic questions, greetings) plus N
 - **The server's IP changes on every start**, so the site address changes too (no domain or Elastic IP yet).
 - **Image tags are updated by hand.** CI pushes new images, but the tag in `overlays/lab` is changed through a pull request, not automatically.
 - **Deployment and monitoring emails aren't set up yet.** Argo CD Notifications and Alertmanager are installed, but their email channels aren't configured (see [Email notifications](#email-notifications)).
-- **The demo is shared.** Everyone using the public demo login shares the same 4 questions until the owner resets it, and sees the documents other visitors uploaded.
+- **The demo is shared.** Everyone using the public demo login shares the same 4 questions until the owner resets it, and sees the documents other visitors uploaded. Conversations are private: each demo sign-in only sees its own chats.
 - **Reset emails come from one Gmail account** over SMTP. Gmail allows about 500 emails a day and may put the first ones in spam. A real email service (SES, SendGrid) would be the production choice.
 
 ---

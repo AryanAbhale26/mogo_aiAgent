@@ -10,6 +10,7 @@ from app.core.security import (
     create_access_token,
     hash_token,
     new_refresh_token,
+    new_visit_id,
     verify_password,
 )
 from app.database.mongodb import as_utc, utcnow
@@ -31,12 +32,13 @@ class AuthError(Exception):
         self.message = message
 
 
-def _issue_refresh_token(db: Database, settings: Settings, user_id: str) -> str:
+def _issue_refresh_token(db: Database, settings: Settings, user_id: str, visit: str) -> str:
     token = new_refresh_token()
     now = utcnow()
     db.refresh_tokens.insert_one({
         "token_hash": hash_token(token),
         "user_id": user_id,
+        "visit": visit,
         "created_at": now,
         "expires_at": now + timedelta(minutes=settings.jwt_refresh_token_expire_minutes),
     })
@@ -69,8 +71,9 @@ def login(db: Database, settings: Settings, *, email: str, password: str, ip: st
     audit_service.record(db, action="auth.login_succeeded", resource_type="user", resource_id=user_id,
                          actor_id=user_id, actor_email=user["email"], metadata={"ip": ip},
                          workspace_id=user.get("workspace_id"))
-    access = create_access_token(settings, user_id=user_id, role=user["role"])
-    return user, access, _issue_refresh_token(db, settings, user_id)
+    visit = new_visit_id()
+    access = create_access_token(settings, user_id=user_id, role=user["role"], visit=visit)
+    return user, access, _issue_refresh_token(db, settings, user_id, visit)
 
 
 def refresh(db: Database, settings: Settings, refresh_token: str) -> tuple[dict, str, str]:
@@ -81,8 +84,9 @@ def refresh(db: Database, settings: Settings, refresh_token: str) -> tuple[dict,
     user = user_service.get_by_id(db, record["user_id"])
     if user is None or not user["is_active"] or not workspace_active(db, user):
         raise AuthError("Your session has ended. Sign in again.")
-    access = create_access_token(settings, user_id=str(user["_id"]), role=user["role"])
-    return user, access, _issue_refresh_token(db, settings, str(user["_id"]))
+    visit = record.get("visit") or new_visit_id()  # the same visit continues after a refresh
+    access = create_access_token(settings, user_id=str(user["_id"]), role=user["role"], visit=visit)
+    return user, access, _issue_refresh_token(db, settings, str(user["_id"]), visit)
 
 
 def logout(db: Database, refresh_token: str | None, user: dict | None) -> None:

@@ -8,6 +8,7 @@ token, stored only as a hash, valid for DEMO_RESET_EXPIRE_DAYS, and usable once.
 """
 
 import logging
+import re
 from datetime import timedelta
 from html import escape
 
@@ -95,6 +96,11 @@ def _demo_user(db: Database, user_id: str) -> dict:
     return user
 
 
+def _demo_sessions(user_id: str) -> dict:
+    """Every conversation of the demo account: from all visits ("<id>:<visit>") and older ones ("<id>")."""
+    return {"user_id": {"$regex": f"^{re.escape(user_id)}(:|$)"}}
+
+
 def preview(db: Database, token: str) -> dict:
     """What a reset would wipe, shown on the reset page before the button is pressed."""
     user = _demo_user(db, _token_doc(db, token)["user_id"])
@@ -104,7 +110,7 @@ def preview(db: Database, token: str) -> dict:
         "question_limit": user.get("question_limit") or 0,
         "questions_left": user.get("questions_left") or 0,
         "documents": db.documents.count_documents({"workspace_id": user["workspace_id"], "uploaded_by": user_id}),
-        "conversations": db.chat_sessions.count_documents({"user_id": user_id}),
+        "conversations": db.chat_sessions.count_documents(_demo_sessions(user_id)),
     }
 
 
@@ -124,9 +130,9 @@ def reset(db: Database, settings: Settings, kb: KnowledgeBase, token: str) -> di
         except document_service.DocumentError:
             kept_docs += 1  # still processing, or Pinecone failed; the next reset tries again
 
-    session_ids = [str(s["_id"]) for s in db.chat_sessions.find({"user_id": user_id}, {"_id": 1})]
+    session_ids = [str(s["_id"]) for s in db.chat_sessions.find(_demo_sessions(user_id), {"_id": 1})]
     db.chat_messages.delete_many({"session_id": {"$in": session_ids}})
-    db.chat_sessions.delete_many({"user_id": user_id})
+    db.chat_sessions.delete_many(_demo_sessions(user_id))
 
     db.users.update_one({"_id": user["_id"]}, {"$set": {"questions_left": user.get("question_limit") or 0,
                                                         "updated_at": utcnow()}})
