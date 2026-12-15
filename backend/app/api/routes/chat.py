@@ -25,6 +25,9 @@ logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/api/chat", tags=["chat"])
 
 NOT_FOUND = HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Conversation not found.")
+# Only real answers use a demo question. Greetings, refusals (blocked / off-topic) and "couldn't
+# find it" replies are given back, so a visitor's 4 questions aren't wasted on them.
+COUNTED_SOURCES = {"private_kb", "web_search"}
 DEMO_USED_UP = "You've used all your demo questions. Contact us to get Mogo for your company."
 
 
@@ -93,6 +96,9 @@ def chat(
         ) from None
 
     assistant_message_id = history.add_assistant_message(db, user_id, session_id, response)
+    if questions_left is not None and response.source_used not in COUNTED_SOURCES:
+        user_service.give_back_question(db, user)
+        questions_left += 1
     if questions_left == 0 and user.get("is_demo"):
         # The last demo question was just answered: tell the owner, with a reset link.
         background.add_task(demo_service.notify_used_up, db, settings, mailer, user)
