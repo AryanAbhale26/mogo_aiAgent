@@ -35,16 +35,25 @@ REFRESH_COOKIE = "mogo_refresh"
 # and the first admin is created with `python -m app.scripts.create_admin`.
 
 
+def _cookie_options(settings: Settings) -> dict:
+    samesite = settings.refresh_cookie_samesite
+    return {
+        "httponly": True,  # JavaScript can't read it
+        # Browsers only accept SameSite=None cookies over HTTPS, so "none" always means Secure.
+        "secure": settings.is_production or samesite == "none",
+        "samesite": samesite,
+        "path": "/api/auth",
+    }
+
+
 def _set_refresh_cookie(response: Response, settings: Settings, token: str) -> None:
-    response.set_cookie(
-        REFRESH_COOKIE,
-        token,
-        max_age=settings.jwt_refresh_token_expire_minutes * 60,
-        httponly=True,  # JavaScript can't read it
-        secure=settings.is_production,
-        samesite="lax",
-        path="/api/auth",
-    )
+    response.set_cookie(REFRESH_COOKIE, token, max_age=settings.jwt_refresh_token_expire_minutes * 60,
+                        **_cookie_options(settings))
+
+
+def _clear_refresh_cookie(response: Response, settings: Settings) -> None:
+    # A cookie is only removed when the same SameSite/Secure options are used.
+    response.delete_cookie(REFRESH_COOKIE, **_cookie_options(settings))
 
 
 def _token_response(db, settings: Settings, user: dict, access: str) -> TokenResponse:
@@ -75,7 +84,7 @@ def refresh(
     try:
         user, access, new_refresh = auth_service.refresh(db, settings, mogo_refresh)
     except auth_service.AuthError as exc:
-        response.delete_cookie(REFRESH_COOKIE, path="/api/auth")
+        _clear_refresh_cookie(response, settings)
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail=exc.message) from None
     _set_refresh_cookie(response, settings, new_refresh)
     return _token_response(db, settings, user, access)
@@ -98,7 +107,7 @@ def logout(
         except jwt.PyJWTError:
             user = None
     auth_service.logout(db, mogo_refresh, user)
-    response.delete_cookie(REFRESH_COOKIE, path="/api/auth")
+    _clear_refresh_cookie(response, settings)
 
 
 @router.get("/me", response_model=UserOut)
