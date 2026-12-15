@@ -105,7 +105,9 @@ def test_chosen_documents_reach_the_search_and_web_is_skipped(make_client, db):
         answer = client.post("/api/chat", headers=headers,
                              json={"question": "What is the VPN policy?", "document_ids": [doc_id]}).json()
     assert retriever.document_ids[0] == [doc_id]
-    assert answer["source_used"] != "web_search"
+    assert answer["source_used"] == "insufficient_evidence"
+    assert "document(s) you picked don't seem to cover this" in answer["answer"]
+    assert "on the web" not in answer["answer"]
     assert any(s["node"] == "search_web" and s["outcome"] == "skipped" for s in answer["trace"])
 
 
