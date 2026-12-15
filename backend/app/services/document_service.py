@@ -29,9 +29,24 @@ def _users(db: Database, ids: set[str]) -> dict[str, UserRef]:
     return {i: found.get(i, UserRef(id=i)) for i in ids}
 
 
+MAX_TITLE_CHARS = 120
+
+
+def title_of(doc: dict) -> str:
+    """The document's name; older documents without one use their file name without the extension."""
+    return doc.get("title") or Path(doc["original_filename"]).stem or doc["original_filename"]
+
+
+def clean_title(title: str | None, filename: str) -> str:
+    title = " ".join((title or "").split())  # no leading/trailing or doubled spaces
+    if len(title) > MAX_TITLE_CHARS:
+        raise DocumentError(f"Keep the document name under {MAX_TITLE_CHARS} characters.")
+    return title or Path(filename).stem or filename
+
+
 def _doc_out(doc: dict, users: dict[str, UserRef]) -> DocumentOut:
     return DocumentOut(
-        id=str(doc["_id"]), original_filename=doc["original_filename"], mime_type=doc["mime_type"],
+        id=str(doc["_id"]), title=title_of(doc), original_filename=doc["original_filename"], mime_type=doc["mime_type"],
         file_size=doc["file_size"], checksum=doc["checksum"], status=doc["status"],
         current_version=doc["current_version"], indexed_version=doc.get("indexed_version"),
         chunk_count=doc.get("chunk_count"), page_count=doc.get("page_count"), last_error=doc.get("last_error"),
@@ -95,9 +110,11 @@ def _add_version(db: Database, settings: Settings, workspace_id: str, document_i
     return path
 
 
-def upload(db: Database, settings: Settings, file: CheckedFile, actor: dict) -> tuple[DocumentOut, str]:
+def upload(db: Database, settings: Settings, file: CheckedFile, actor: dict,
+           title: str | None = None) -> tuple[DocumentOut, str]:
     """Stores the file and creates its records. Returns (document, job id to process)."""
     ws = actor["workspace_id"]
+    title = clean_title(title, file.original_filename)
     _check_duplicate(db, ws, file.checksum, file.original_filename)
     actor_id = str(actor["_id"])
     oid = ObjectId()
@@ -105,7 +122,8 @@ def upload(db: Database, settings: Settings, file: CheckedFile, actor: dict) -> 
     path = _add_version(db, settings, ws, document_id, 1, file, actor_id)
     now = utcnow()
     doc = {
-        "_id": oid, "workspace_id": ws, "filename": path.name, "original_filename": file.original_filename,
+        "_id": oid, "workspace_id": ws, "title": title, "filename": path.name,
+        "original_filename": file.original_filename,
         "storage_path": str(path),
         "mime_type": file.mime_type, "file_size": file.size, "checksum": file.checksum, "uploaded_by": actor_id,
         "current_version": 1, "indexed_version": None, "status": "UPLOADED", "last_error": None,
@@ -115,8 +133,30 @@ def upload(db: Database, settings: Settings, file: CheckedFile, actor: dict) -> 
     job_id = _new_job(db, ws, document_id, 1, "UPLOADED")
     audit_service.record(db, action="document.uploaded", resource_type="document", resource_id=document_id,
                          actor_id=actor_id, actor_email=actor["email"], workspace_id=ws,
-                         metadata={"filename": file.original_filename, "size": file.size})
+                         metadata={"filename": file.original_filename, "title": title, "size": file.size})
     return _doc_out(doc, _users(db, {actor_id})), job_id
+
+
+def rename(db: Database, document_id: str, title: str, actor: dict) -> DocumentOut:
+    ws = actor["workspace_id"]
+    doc = _get(db, ws, document_id)
+    new_title = clean_title(title, doc["original_filename"])
+    old_title = title_of(doc)
+    db.documents.update_one({"_id": doc["_id"]}, {"$set": {"title": new_title, "updated_at": utcnow()}})
+    audit_service.record(db, action="document.renamed", resource_type="document", resource_id=document_id,
+                         actor_id=str(actor["_id"]), actor_email=actor["email"], workspace_id=ws,
+                         metadata={"from": old_title, "to": new_title})
+    doc.update(title=new_title)
+    return _doc_out(doc, _users(db, {doc["uploaded_by"]}))
+
+
+def chat_documents(db: Database, workspace_id: str, uploaded_by: str | None = None) -> list[dict]:
+    """Searchable (indexed) documents, by name, for the chat's document picker."""
+    query: dict = {"workspace_id": workspace_id, "indexed_version": {"$ne": None}, "status": {"$ne": "DELETING"}}
+    if uploaded_by is not None:
+        query["uploaded_by"] = uploaded_by
+    docs = db.documents.find(query, {"title": 1, "original_filename": 1})
+    return sorted(({"id": str(d["_id"]), "title": title_of(d)} for d in docs), key=lambda d: d["title"].lower())
 
 
 def replace(db: Database, settings: Settings, document_id: str, file: CheckedFile,

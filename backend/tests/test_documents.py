@@ -99,7 +99,7 @@ def test_search_only_returns_live_documents(client, db, knowledge_base):
     namespace = f"documents-{ws}"
 
     found = retriever.search("vpn dns", ws)
-    assert found and found[0].source == "vpn-guide.txt" and "VPN" in found[0].content
+    assert found and found[0].source == "vpn-guide" and "VPN" in found[0].content  # the name, or file name without .txt
 
     # A stray vector for a version that isn't live must never reach the agent.
     stray = knowledge_base.index.vectors[namespace][f"{doc_id}-v1-c00000"] | {"id": f"{doc_id}-v9-c00000"}

@@ -6,6 +6,7 @@ import { Sidebar } from '../../components/Sidebar'
 import { newId, useConversations } from '../../hooks/useConversations'
 import { ApiError, askQuestion } from '../../services/api'
 import { Composer } from './Composer'
+import { DocumentPicker } from './DocumentPicker'
 import { EmptyState } from './EmptyState'
 import { Answer, Question, Thinking } from './Exchange'
 
@@ -35,6 +36,9 @@ export function ChatPage() {
   const [leftAfterAsk, setQuestionsLeft] = useState<number | null>(null)
   const questionsLeft = limit === null ? null : (leftAfterAsk ?? user?.questions_left ?? 0)
   const usedUp = questionsLeft !== null && questionsLeft <= 0
+  // Documents picked in "Search in:"; empty = all of the company's documents.
+  const [chosenDocs, setChosenDocs] = useState<string[]>([])
+  const canUpload = user?.role === 'ADMIN' || user?.role === 'SUPERADMIN'
   const abortRef = useRef<AbortController | null>(null)
   const endRef = useRef<HTMLDivElement>(null)
 
@@ -54,7 +58,7 @@ export function ChatPage() {
     setFailure(null)
     setPending({ conversationId, question, startedAt: Date.now() })
     try {
-      const res = await askQuestion(question, conversationId, controller.signal)
+      const res = await askQuestion(question, conversationId, controller.signal, chosenDocs)
       if (res.questions_left !== undefined && res.questions_left !== null) setQuestionsLeft(res.questions_left)
       // Only show the answer if the user is still looking at the conversation it belongs to.
       if (activeRef.current === conversationId) {
@@ -189,6 +193,7 @@ export function ChatPage() {
             {limit !== null && (
               <DemoAllowance left={questionsLeft ?? 0} limit={limit} />
             )}
+            <DocumentPicker selected={chosenDocs} onChange={setChosenDocs} canUpload={canUpload} disabled={usedUp} />
             <Composer onSubmit={ask} disabled={!!pending} locked={usedUp} />
             <p className="mt-2 text-center text-[0.7rem] text-graphite">
               Mogo answers from your company documents and can make mistakes. Check the sources.

@@ -129,7 +129,8 @@ describe('admin panel', () => {
     expect(screen.getByRole('alert')).toHaveTextContent('virus.exe: only PDF, DOCX and TXT')
     await user.click(screen.getByRole('button', { name: 'Upload 2 files' }))
 
-    expect(adminApi.uploadDocuments).toHaveBeenCalledWith([expect.any(File), expect.any(File)])
+    // Each file goes up with a name (by default the file name without its extension)
+    expect(adminApi.uploadDocuments).toHaveBeenCalledWith([expect.any(File), expect.any(File)], ['guide', 'copy'])
     expect(await screen.findByText(/1 file is uploaded and being processed/)).toBeInTheDocument()
     expect(screen.getByText(/already uploaded as 'a.txt'/)).toBeInTheDocument()
   })
@@ -162,6 +163,7 @@ describe('admin panel', () => {
     const user = userEvent.setup()
     const failed = {
       id: 'd9',
+      title: 'Data protection policy',
       original_filename: 'policy.pdf',
       mime_type: 'application/pdf',
       file_size: 2048,
@@ -182,7 +184,8 @@ describe('admin panel', () => {
     vi.mocked(adminApi.retryDocument).mockResolvedValue({ ...failed, status: 'RETRYING' })
     renderAdmin('/admin/documents/d9')
 
-    expect(await screen.findByRole('heading', { name: 'policy.pdf' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Data protection policy' })).toBeInTheDocument()
+    expect(screen.getByText('File: policy.pdf')).toBeInTheDocument()
     expect(screen.getAllByText(/rate-limited/).length).toBeGreaterThan(0)
     await user.click(screen.getByRole('button', { name: 'Retry ingestion' }))
     expect(adminApi.retryDocument).toHaveBeenCalledWith('d9')

@@ -37,7 +37,7 @@ class LLM(Protocol):
 
 
 class Retriever(Protocol):
-    def search(self, query: str, workspace_id: str) -> list[KBChunk]: ...
+    def search(self, query: str, workspace_id: str, document_ids: list[str] | None = None) -> list[KBChunk]: ...
 
 
 class WebSearch(Protocol):
@@ -109,7 +109,7 @@ class AgentNodes:
 
     # --- private KB --------------------------------------------------------
     def retrieve_kb(self, state: AgentState) -> dict:
-        chunks = self.retriever.search(state["current_query"], state["workspace_id"])
+        chunks = self.retriever.search(state["current_query"], state["workspace_id"], state.get("document_ids") or None)
         safe = [c for c in chunks if not looks_like_prompt_injection(c.content)]
         dropped = len(chunks) - len(safe)
         return {"kb_chunks": safe,
@@ -128,6 +128,9 @@ class AgentNodes:
 
     # --- web fallback ------------------------------------------------------
     def search_web(self, state: AgentState) -> dict:
+        if state.get("document_ids"):
+            # The user picked documents to search: never answer from the web instead.
+            return {"web_results": [], "trace": step("search_web", "skipped", "only the chosen documents are searched")}
         query = redact_sensitive(state["current_query"])
         results = self.web.search(query)
         safe = [r for r in results if not looks_like_prompt_injection(f"{r.title}\n{r.content}")]

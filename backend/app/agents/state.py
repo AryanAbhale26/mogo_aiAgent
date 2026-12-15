@@ -34,6 +34,7 @@ class JudgeResult(TypedDict):
 class AgentState(TypedDict):
     question: str
     workspace_id: str  # whose knowledge base to search
+    document_ids: list[str]  # only search these documents (empty = all the company's documents)
     current_query: str
     blocked_reason: str
     topic: str  # greeting | company | off_topic | unsafe
@@ -51,10 +52,11 @@ class AgentState(TypedDict):
     trace: Annotated[list[TraceStep], operator.add]
 
 
-def new_state(question: str, workspace_id: str = "") -> AgentState:
+def new_state(question: str, workspace_id: str = "", document_ids: list[str] | None = None) -> AgentState:
     return {
         "question": question,
         "workspace_id": workspace_id,
+        "document_ids": list(document_ids or []),
         "current_query": question,
         "blocked_reason": "",
         "topic": "",

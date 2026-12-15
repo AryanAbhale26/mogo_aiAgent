@@ -48,6 +48,7 @@ function session(isDemo: boolean): TokenResponse {
 function doc(id: string, name: string, uploaderId: string): DocumentItem {
   return {
     id,
+    title: name,
     original_filename: name,
     mime_type: 'text/plain',
     file_size: 1200,
@@ -119,7 +120,7 @@ describe('demo account in the admin area', () => {
 
   it('can delete only its own uploads', async () => {
     renderAdmin('/admin/documents', true)
-    await screen.findByText('my-notes.txt')
+    await screen.findAllByText('my-notes.txt') // the name, and the file name under it
     expect(screen.getByRole('button', { name: 'Delete my-notes.txt' })).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Delete sample-policy.pdf' })).not.toBeInTheDocument()
   })
@@ -198,5 +199,23 @@ describe('reset demo page', () => {
   it('needs the link from the email', async () => {
     renderReset('/demo-reset')
     expect(await screen.findByRole('alert')).toHaveTextContent('needs the link')
+  })
+})
+
+describe('document names', () => {
+  it('asks for a name for every file and sends them with the upload', async () => {
+    vi.mocked(adminApi.uploadDocuments).mockResolvedValue([])
+    renderAdmin('/admin/upload', false)
+    await screen.findByRole('heading', { name: 'Upload documents' })
+    const fileInput = document.querySelector('input[type="file"]') as HTMLInputElement
+    await userEvent.upload(fileInput, new File(['hello'], 'it-handbook.pdf', { type: 'application/pdf' }))
+    const name = await screen.findByLabelText('Document name for it-handbook.pdf')
+    expect(name).toHaveValue('it-handbook')
+    await userEvent.clear(name)
+    expect(screen.getByText('Every document needs a name.')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Upload 1 file' })).toBeDisabled()
+    await userEvent.type(name, 'IT handbook 2026')
+    await userEvent.click(screen.getByRole('button', { name: 'Upload 1 file' }))
+    expect(adminApi.uploadDocuments).toHaveBeenCalledWith([expect.any(File)], ['IT handbook 2026'])
   })
 })

@@ -1,6 +1,6 @@
 from datetime import datetime
 
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 
 class UserRef(BaseModel):
@@ -11,6 +11,9 @@ class UserRef(BaseModel):
 
 class DocumentOut(BaseModel):
     id: str
+    # The name people see (in the documents list, the chat's document picker and answer sources).
+    # The admin gives it at upload; older documents fall back to the file name.
+    title: str
     original_filename: str
     mime_type: str
     file_size: int
@@ -78,3 +81,13 @@ class SettingsOut(BaseModel):
     web_search_enabled: bool
     knowledge_base_ready: bool
     knowledge_base_error: str | None = None
+
+
+class RenameDocumentRequest(BaseModel):
+    title: str = Field(min_length=1, max_length=120)
+
+
+class ChatDocument(BaseModel):
+    """A document someone can pick in the chat, to search only that document."""
+    id: str
+    title: str
