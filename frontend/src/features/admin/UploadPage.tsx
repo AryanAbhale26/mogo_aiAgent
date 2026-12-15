@@ -156,6 +156,15 @@ export function UploadPage() {
                 Follow progress in the ingestion monitor
               </Link>
               .
+              {user?.is_demo && (
+                <>
+                  {' '}
+                  It's ready in about a minute, then{' '}
+                  <Link to="/portal" className="font-semibold underline">
+                    ask about it in the chat →
+                  </Link>
+                </>
+              )}
             </Notice>
           )}
           {rejected.map((r) => (

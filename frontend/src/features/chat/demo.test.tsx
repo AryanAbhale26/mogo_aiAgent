@@ -119,3 +119,25 @@ it('shows no demo banner for normal accounts', async () => {
   await screen.findByRole('textbox')
   expect(screen.queryByText(/questions left/)).not.toBeInTheDocument()
 })
+
+describe('demo start screen', () => {
+  it('points the demo visitor to upload first, with an Upload button in the sidebar', async () => {
+    vi.mocked(api.refreshSession).mockResolvedValue(
+      sessionFor({ role: 'ADMIN', is_demo: true, question_limit: 4, questions_left: 4 }),
+    )
+    renderChat()
+    expect(await screen.findByRole('link', { name: 'Upload a document to start' })).toHaveAttribute(
+      'href',
+      '/admin/upload',
+    )
+    expect(screen.getByRole('link', { name: 'Upload documents' })).toHaveAttribute('href', '/admin/upload')
+    expect(screen.queryByRole('link', { name: 'Admin panel →' })).not.toBeInTheDocument()
+  })
+
+  it('keeps the normal screen and Admin panel link for real admins', async () => {
+    vi.mocked(api.refreshSession).mockResolvedValue(sessionFor({ role: 'ADMIN' }))
+    renderChat()
+    expect(await screen.findByRole('link', { name: 'Admin panel →' })).toHaveAttribute('href', '/admin')
+    expect(screen.queryByRole('link', { name: 'Upload a document to start' })).not.toBeInTheDocument()
+  })
+})

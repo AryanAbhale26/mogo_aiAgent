@@ -51,6 +51,17 @@ export function Sidebar({ conversations, activeId, onSelect, onNew, onDelete, bu
           </svg>
           New question
         </button>
+        {user?.is_demo && (
+          <Link
+            to="/admin/upload"
+            className="mt-2 flex w-full items-center justify-center gap-2 rounded-full border border-rule px-4 py-2.5 text-sm font-semibold text-ink hover:bg-white/5"
+          >
+            <svg viewBox="0 0 16 16" className="size-3.5" aria-hidden>
+              <path d="M8 12V3M4 7l4-4 4 4M3 13h10" stroke="currentColor" strokeWidth="2" fill="none" strokeLinecap="round" strokeLinejoin="round" />
+            </svg>
+            Upload documents
+          </Link>
+        )}
       </div>
 
       <div className="mt-6 flex-1 overflow-y-auto px-4 pb-4">
@@ -127,7 +138,7 @@ export function Sidebar({ conversations, activeId, onSelect, onNew, onDelete, bu
         )}
       </div>
 
-      {(user?.role === 'ADMIN' || user?.role === 'SUPERADMIN') && (
+      {(user?.role === 'ADMIN' || user?.role === 'SUPERADMIN') && !user.is_demo && (
         <Link to="/admin" className="mx-4 mb-3 block rounded-full border border-rule px-4 py-2 text-center text-sm text-ink/80 hover:bg-white/5 hover:text-ink">
           Admin panel →
         </Link>
