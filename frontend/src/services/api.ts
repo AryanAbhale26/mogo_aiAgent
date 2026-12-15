@@ -2,7 +2,9 @@ import type { TokenResponse } from '../types/auth'
 import type { ChatTurnResponse, Page, SessionDetail, SessionOut } from '../types/chat'
 
 // Same-origin by default: the Vite dev server forwards /api to FastAPI.
-const API_BASE = import.meta.env.VITE_API_BASE_URL ?? ''
+// Where the backend lives. Empty = same site (local dev proxy, docker compose, Kubernetes ingress).
+// On Vercel set VITE_API_BASE_URL to the backend's address, e.g. https://mogo-backend.onrender.com
+const API_BASE = (import.meta.env.VITE_API_BASE_URL ?? '').replace(/\/+$/, '')
 
 // The agent can take a while when Gemini is busy, but never wait forever.
 const CHAT_TIMEOUT_MS = 120_000
