@@ -55,6 +55,7 @@ class ChatTurnResponse(ChatResponse):
     session_id: str
     user_message_id: str
     assistant_message_id: str
+    questions_left: int | None = None  # demo accounts only
 
 
 class SessionOut(BaseModel):

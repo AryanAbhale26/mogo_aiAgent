@@ -64,6 +64,7 @@ export interface ChatTurnResponse extends ChatResponse {
   session_id: string
   user_message_id: string
   assistant_message_id: string
+  questions_left?: number | null
 }
 
 export interface SessionOut {

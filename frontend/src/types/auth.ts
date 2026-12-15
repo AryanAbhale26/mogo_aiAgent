@@ -15,6 +15,9 @@ export interface User {
   last_login_at: string | null
   workspace_id: string | null
   workspace_name: string | null
+  /** Demo accounts only: total questions allowed and how many are left. Absent/null = unlimited. */
+  question_limit?: number | null
+  questions_left?: number | null
 }
 
 export interface TokenResponse {
