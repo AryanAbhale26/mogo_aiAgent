@@ -7,6 +7,9 @@ services:
       - 8000:8000
     env_file:
       - .env
+    volumes:
+      # Uploaded files survive rebuilds (on Kubernetes a PVC does this job)
+      - backend-storage:/app/storage
   frontend:
     build:
       context: ./frontend
@@ -18,3 +21,6 @@ services:
       - ./frontend/nginx.compose.conf:/etc/nginx/conf.d/default.conf:ro
     depends_on:
       - backend
+
+volumes:
+  backend-storage:
