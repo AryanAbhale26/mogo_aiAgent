@@ -62,7 +62,8 @@ It can't open Users, Audit logs, Settings or the Dashboard, so it can't create m
 
 | For employees | For company admins | For the Mogo team (super admin) |
 |---|---|---|
-| Chat with the company's documents | Upload PDF, Word and text files | Create customer companies |
+| Chat with the company's documents | Upload PDF, Word and text files, giving each a clear name | Create customer companies |
+| Pick which documents to search ("Search in:") | Rename documents | |
 | Answers with clickable source citations | Watch each file get processed step by step | Give each company its first admin |
 | "How Mogo found this" shows every step | Replace, retry or delete documents | Suspend or reactivate a company |
 | Conversation history | Add, deactivate and change users | Open **any** company's admin panel and chat |
@@ -450,8 +451,8 @@ Interactive docs are at **http://localhost:8000/docs** while the backend is runn
 | Health | `/health`, `/ready` | Anyone | Is the app alive? Are the database, agent and document index ready? |
 | Auth | `/api/auth` | Anyone / signed in | `login`, `refresh`, `logout`, `me`, `forgot-password`, `reset-password` |
 | Demo | `/api/demo` | Anyone with the emailed link | `reset` (GET shows what would be wiped, POST resets) |
-| Chat | `/api/chat` | Company members (and super admin inside a company) | Ask a question, list/open/delete conversations |
-| Admin | `/api/admin` | Company admin (or super admin inside a company) | `dashboard`, `users`, `audit-logs`, `documents`, `ingestion-jobs`, `settings` |
+| Chat | `/api/chat` | Company members (and super admin inside a company) | Ask a question (optionally only in chosen `document_ids`), list/open/delete conversations, `documents` to pick from |
+| Admin | `/api/admin` | Company admin (or super admin inside a company) | `dashboard`, `users`, `audit-logs`, `documents` (upload with names, rename), `ingestion-jobs`, `settings` |
 | Evals | `/api/admin/evals` | Company admin | Manage test `cases`, start and view `runs` |
 | Platform | `/api/platform` | Super admin only | `workspaces` (companies): list, create, rename, suspend, add admins |
 

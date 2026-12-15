@@ -22,6 +22,8 @@ export interface UserRef {
 
 export interface DocumentItem {
   id: string
+  /** The name the admin gave it (falls back to the file name). Shown in the chat and in sources. */
+  title: string
   original_filename: string
   mime_type: string
   file_size: number

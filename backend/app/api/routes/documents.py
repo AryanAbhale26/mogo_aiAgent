@@ -2,7 +2,7 @@
 
 from typing import Annotated
 
-from fastapi import APIRouter, BackgroundTasks, File, HTTPException, Query, Request, UploadFile, status
+from fastapi import APIRouter, BackgroundTasks, File, Form, HTTPException, Query, Request, UploadFile, status
 from fastapi.responses import FileResponse
 
 from app.api.dependencies import DB, KB, AdminUser, AppSettings, FullAdminUser
@@ -10,7 +10,14 @@ from app.core.config import Settings
 from app.ingestion.files import FileRejected, check_file
 from app.ingestion.pipeline import IngestionPipeline
 from app.schemas.common import Page
-from app.schemas.documents import DocumentDetail, DocumentOut, JobOut, SettingsOut, UploadResult
+from app.schemas.documents import (
+    DocumentDetail,
+    DocumentOut,
+    JobOut,
+    RenameDocumentRequest,
+    SettingsOut,
+    UploadResult,
+)
 from app.services import document_service
 
 router = APIRouter(prefix="/api/admin", tags=["documents"])
@@ -60,6 +67,7 @@ def _schedule(tasks: BackgroundTasks, db, settings: Settings, kb, job_id: str) -
 async def upload_documents(
     tasks: BackgroundTasks, db: DB, settings: AppSettings, kb: KB, admin: AdminUser,
     files: Annotated[list[UploadFile], File(description="PDF, DOCX or TXT files")],
+    titles: Annotated[list[str] | None, Form(description="A name for each file, in the same order")] = None,
 ) -> list[UploadResult]:
     if not files:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Choose at least one file.")
@@ -70,15 +78,17 @@ async def upload_documents(
     demo_uploads = (db.documents.count_documents({"workspace_id": admin["workspace_id"],
                                                   "uploaded_by": str(admin["_id"])})
                     if admin.get("is_demo") else 0)
-    for upload in files:
+    titles = titles or []
+    for position, upload in enumerate(files):
         name = upload.filename or "document"
+        title = titles[position] if position < len(titles) else None
         if admin.get("is_demo") and demo_uploads >= settings.demo_max_uploads:
             results.append(UploadResult(filename=name, error=f"The demo allows {settings.demo_max_uploads} "
                                                              "uploaded documents. Delete one to add another."))
             continue
         try:
             checked = await _read(upload, settings, admin)
-            document, job_id = document_service.upload(db, settings, checked, admin)
+            document, job_id = document_service.upload(db, settings, checked, admin, title=title)
         except FileRejected as exc:
             results.append(UploadResult(filename=name, error=str(exc)))
             continue
@@ -117,6 +127,15 @@ def download_document(document_id: str, db: DB, admin: AdminUser) -> FileRespons
     except document_service.DocumentError as exc:
         raise _error(exc) from None
     return FileResponse(path, media_type=mime, filename=filename)
+
+
+@router.patch("/documents/{document_id}", response_model=DocumentOut)
+def rename_document(document_id: str, body: RenameDocumentRequest, db: DB, admin: AdminUser) -> DocumentOut:
+    _demo_must_own(db, admin, document_id)
+    try:
+        return document_service.rename(db, document_id, body.title, admin)
+    except document_service.DocumentError as exc:
+        raise _error(exc) from None
 
 
 @router.post("/documents/{document_id}/replace", response_model=DocumentOut)

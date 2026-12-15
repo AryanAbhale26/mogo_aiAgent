@@ -16,8 +16,9 @@ from app.api.dependencies import (
 from app.integrations.email_client import Mailer
 from app.schemas.chat import ChatRequest, ChatTurnResponse, SessionDetail, SessionOut
 from app.schemas.common import Page
+from app.schemas.documents import ChatDocument
 from app.services import chat_history_service as history
-from app.services import demo_service, user_service
+from app.services import demo_service, document_service, user_service
 from app.services.chat_service import ChatService
 
 logger = logging.getLogger(__name__)
@@ -25,6 +26,29 @@ router = APIRouter(prefix="/api/chat", tags=["chat"])
 
 NOT_FOUND = HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Conversation not found.")
 DEMO_USED_UP = "You've used all your demo questions. Contact us to get Mogo for your company."
+
+
+def _visible_to(user: dict) -> str | None:
+    """The demo account only sees (and picks) the documents it uploaded."""
+    return str(user["_id"]) if user.get("is_demo") else None
+
+
+def _check_chosen_documents(db, user: dict, document_ids: list[str]) -> list[str]:
+    """Picked documents must be searchable documents of this company (and, for the demo, its own)."""
+    if not document_ids:
+        return []
+    allowed = {d["id"] for d in document_service.chat_documents(db, user["workspace_id"], _visible_to(user))}
+    chosen = list(dict.fromkeys(document_ids))  # drop repeats, keep order
+    if not set(chosen) <= allowed:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST,
+                            detail="One of the chosen documents isn't available. Pick again.")
+    return chosen
+
+
+@router.get("/documents", response_model=list[ChatDocument])
+def chat_documents(db: DB, user: CompanyUser) -> list[ChatDocument]:
+    """The documents someone can pick in the chat to search only those."""
+    return [ChatDocument(**d) for d in document_service.chat_documents(db, user["workspace_id"], _visible_to(user))]
 
 
 # Plain "def": FastAPI runs it in a worker thread, so the slow agent call doesn't block other requests.
@@ -39,6 +63,7 @@ def chat(
     mailer: Annotated[Mailer, Depends(get_mailer)],
 ) -> ChatTurnResponse:
     user_id = chat_owner(user)
+    chosen = _check_chosen_documents(db, user, body.document_ids)
     # Demo accounts have a fixed number of questions. Take one before doing any work.
     try:
         questions_left = user_service.take_question(db, user)
@@ -52,7 +77,7 @@ def chat(
     user_message_id = history.add_user_message(db, user_id, session_id, body.question)
 
     try:
-        response = service.ask(body.question, user["workspace_id"])
+        response = service.ask(body.question, user["workspace_id"], chosen)
     except LLMBusyError:
         user_service.give_back_question(db, user)
         raise HTTPException(

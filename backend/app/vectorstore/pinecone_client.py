@@ -70,11 +70,15 @@ class KnowledgeBase:
             if ids:
                 self.index.delete(ids=list(ids), namespace=namespace)
 
-    def query(self, text: str, top_k: int, workspace_id: str) -> list[tuple[str, float, dict]]:
+    def query(self, text: str, top_k: int, workspace_id: str,
+              document_ids: list[str] | None = None) -> list[tuple[str, float, dict]]:
+        conditions = {"access_scope": {"$eq": ACCESS_SCOPE}, "workspace_id": {"$eq": workspace_id}}
+        if document_ids:
+            conditions["document_id"] = {"$in": list(document_ids)}  # only the documents the user picked
         result = self.index.query(
             vector=self.embedder.embed_query(text), top_k=top_k, namespace=self.namespace_for(workspace_id),
             include_metadata=True,
-            filter={"access_scope": {"$eq": ACCESS_SCOPE}, "workspace_id": {"$eq": workspace_id}},
+            filter=conditions,
         )
         return [(_field(m, "id"), float(_field(m, "score") or 0), dict(_field(m, "metadata") or {}))
                 for m in (_field(result, "matches") or [])]
@@ -88,17 +92,18 @@ class PineconeRetriever:
         self._db = db
         self._k = top_k
 
-    def search(self, query: str, workspace_id: str) -> list[KBChunk]:
+    def search(self, query: str, workspace_id: str, document_ids: list[str] | None = None) -> list[KBChunk]:
         if not workspace_id:
             return []  # never search without knowing whose documents to use
-        matches = self._kb.query(query, top_k=self._k * 3, workspace_id=workspace_id)  # extra, some get filtered
+        matches = self._kb.query(query, top_k=self._k * 3, workspace_id=workspace_id,  # extra, some get filtered
+                                 document_ids=document_ids)
         doc_ids = {m["document_id"] for _, _, m in matches if ObjectId.is_valid(str(m.get("document_id", "")))}
         live = {
             str(d["_id"]): d
             for d in self._db.documents.find(
                 {"_id": {"$in": [ObjectId(i) for i in doc_ids]}, "workspace_id": workspace_id,
                  "status": {"$ne": "DELETING"}, "indexed_version": {"$ne": None}},
-                {"indexed_version": 1, "original_filename": 1},
+                {"indexed_version": 1, "original_filename": 1, "title": 1},
             )
         }
         chunks: list[KBChunk] = []
@@ -110,7 +115,7 @@ class PineconeRetriever:
             chunks.append(
                 KBChunk(
                     content=str(meta.get("text", "")),
-                    source=doc.get("original_filename") or str(meta.get("filename", "unknown")),
+                    source=doc.get("title") or doc.get("original_filename") or str(meta.get("filename", "unknown")),
                     page=int(page) if isinstance(page, (int, float)) else None,
                     metadata={k: v for k, v in meta.items() if k != "text"} | {"score": score},
                 )

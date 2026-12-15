@@ -19,6 +19,11 @@ export function UploadPage() {
   const { user } = useAuth()
   const inputRef = useRef<HTMLInputElement>(null)
   const [files, setFiles] = useState<File[]>([])
+  // The name people will see for each file, keyed by file. Starts as the file name without extension.
+  const [names, setNames] = useState<Record<string, string>>({})
+  const keyOf = (f: File) => `${f.name}-${f.size}`
+  const nameOf = (f: File) => names[keyOf(f)] ?? f.name.replace(/\.[^.]+$/, '')
+  const missingName = files.some((f) => !nameOf(f).trim())
   const [problems, setProblems] = useState<string[]>([])
   const [results, setResults] = useState<UploadResult[] | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -51,8 +56,9 @@ export function UploadPage() {
     setBusy(true)
     setError(null)
     try {
-      setResults(await uploadDocuments(files))
+      setResults(await uploadDocuments(files, files.map((f) => nameOf(f).trim())))
       setFiles([])
+      setNames({})
     } catch (err) {
       setError(errorText(err, 'The upload failed. Try again.'))
     } finally {
@@ -114,11 +120,26 @@ export function UploadPage() {
 
       {files.length > 0 && (
         <section className="mt-6">
-          <h2 className="mb-2 text-sm font-semibold">Ready to upload ({files.length})</h2>
+          <h2 className="mb-1 text-sm font-semibold">Ready to upload ({files.length})</h2>
+          <p className="mb-2 text-xs text-graphite">
+            Give each document a clear name that says what's inside (for example “VPN setup guide 2026”). People pick
+            documents by this name in the chat, and answers show it as the source.
+          </p>
           <ul className="divide-y divide-rule rounded-2xl border border-rule bg-panel">
             {files.map((f) => (
-              <li key={`${f.name}-${f.size}`} className="flex items-center justify-between gap-3 px-4 py-2.5 text-sm">
-                <span className="min-w-0 truncate">{f.name}</span>
+              <li key={keyOf(f)} className="flex flex-wrap items-center justify-between gap-3 px-4 py-2.5 text-sm">
+                <label className="flex min-w-0 flex-1 flex-col gap-1">
+                  <span className="sr-only">Document name for {f.name}</span>
+                  <input
+                    className="input w-full"
+                    value={nameOf(f)}
+                    maxLength={120}
+                    placeholder="Document name"
+                    aria-label={`Document name for ${f.name}`}
+                    onChange={(e) => setNames({ ...names, [keyOf(f)]: e.target.value })}
+                  />
+                  <span className="truncate text-xs text-graphite">{f.name}</span>
+                </label>
                 <span className="flex shrink-0 items-center gap-3 text-graphite">
                   {formatBytes(f.size)}
                   <button
@@ -134,7 +155,8 @@ export function UploadPage() {
             ))}
           </ul>
           <div className="mt-4 flex justify-end">
-            <button type="button" className="btn-primary" disabled={busy} onClick={() => void submit()}>
+            {missingName && <p className="mr-auto self-center text-xs text-signal">Every document needs a name.</p>}
+            <button type="button" className="btn-primary" disabled={busy || missingName} onClick={() => void submit()}>
               {busy ? 'Uploading…' : `Upload ${files.length} ${files.length === 1 ? 'file' : 'files'}`}
             </button>
           </div>

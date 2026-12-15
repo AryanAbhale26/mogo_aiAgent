@@ -59,10 +59,12 @@ class FakeRetriever:
         ]
         self.queries: list[str] = []
         self.workspaces: list[str] = []
+        self.document_ids: list = []
 
-    def search(self, query, workspace_id=""):
+    def search(self, query, workspace_id="", document_ids=None):
         self.queries.append(query)
         self.workspaces.append(workspace_id)
+        self.document_ids.append(document_ids)
         return list(self.chunks)
 
 
@@ -112,12 +114,14 @@ class FakeIndex:
             self.vectors[namespace][v["id"]] = v
 
     def query(self, *, vector, top_k, namespace, include_metadata, filter):
-        wanted = {key: cond["$eq"] for key, cond in filter.items()}
+        def matches(meta):  # supports Pinecone's $eq and $in
+            return all(meta.get(k) == c["$eq"] if "$eq" in c else meta.get(k) in c["$in"] for k, c in filter.items())
+
         scored = [
             {"id": vid, "score": sum(a * b for a, b in zip(vector, v["values"], strict=True)),
              "metadata": v["metadata"]}
             for vid, v in self.vectors[namespace].items()
-            if all(v["metadata"].get(k) == val for k, val in wanted.items())
+            if matches(v["metadata"])
         ]
         scored.sort(key=lambda m: m["score"], reverse=True)
         return {"matches": scored[:top_k]}

@@ -200,12 +200,26 @@ export async function logout(): Promise<void> {
   }
 }
 
-export function askQuestion(question: string, sessionId: string | null, signal?: AbortSignal) {
+export function askQuestion(question: string, sessionId: string | null, signal?: AbortSignal, documentIds: string[] = []) {
   return authed<ChatTurnResponse>(
     '/api/chat',
-    { method: 'POST', headers: JSON_HEADERS, body: JSON.stringify({ question, session_id: sessionId }) },
+    {
+      method: 'POST',
+      headers: JSON_HEADERS,
+      body: JSON.stringify({ question, session_id: sessionId, document_ids: documentIds }),
+    },
     { timeoutMs: CHAT_TIMEOUT_MS, signal },
   )
+}
+
+export interface ChatDocument {
+  id: string
+  title: string
+}
+
+/** Searchable documents someone can pick in the chat. */
+export function listChatDocuments() {
+  return authed<ChatDocument[]>('/api/chat/documents')
 }
 
 export function listSessions() {

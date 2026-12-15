@@ -34,11 +34,19 @@ export const listDocuments = (p: { page: number; search?: string; status?: strin
 
 export const getDocument = (documentId: string) => authed<DocumentDetail>(`/api/admin/documents/${id(documentId)}`)
 
-export function uploadDocuments(files: File[]) {
+export function uploadDocuments(files: File[], titles: string[] = []) {
   const form = new FormData()
   for (const file of files) form.append('files', file) // the browser sets the multipart header
+  for (const title of titles) form.append('titles', title) // one name per file, same order
   return authed<UploadResult[]>('/api/admin/documents', { method: 'POST', body: form }, { timeoutMs: UPLOAD_TIMEOUT_MS })
 }
+
+export const renameDocument = (documentId: string, title: string) =>
+  authed<DocumentItem>(`/api/admin/documents/${id(documentId)}`, {
+    method: 'PATCH',
+    headers: JSON_HEADERS,
+    body: JSON.stringify({ title }),
+  })
 
 export function replaceDocument(documentId: string, file: File) {
   const form = new FormData()

@@ -8,6 +8,8 @@ class ChatRequest(BaseModel):
     # Hard upper bound; the input guard applies the configured (smaller) limit.
     question: str = Field(min_length=1, max_length=8000)
     session_id: str | None = None  # omit to start a new conversation
+    # Only search these documents (picked in the chat). Omit or leave empty to search all of them.
+    document_ids: list[str] = Field(default_factory=list, max_length=20)
 
 
 class Citation(BaseModel):

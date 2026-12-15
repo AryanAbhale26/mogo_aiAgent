@@ -119,8 +119,9 @@ export function DocumentsPage() {
                 <tr key={d.id}>
                   <td className="max-w-[18rem]">
                     <Link to={`/admin/documents/${d.id}`} className="block truncate font-medium hover:underline">
-                      {d.original_filename}
+                      {d.title}
                     </Link>
+                    <span className="block truncate text-xs text-graphite">{d.original_filename}</span>
                     {d.status === 'FAILED' && d.last_error && (
                       <span className="mt-0.5 block truncate text-xs text-signal">{d.last_error}</span>
                     )}
@@ -153,7 +154,7 @@ export function DocumentsPage() {
                         <button
                           type="button"
                           className="btn-ghost !px-3 !py-1 !text-signal"
-                          aria-label={`Delete ${d.original_filename}`}
+                          aria-label={`Delete ${d.title}`}
                           disabled={ACTIVE_STATUSES.includes(d.status)}
                           title={ACTIVE_STATUSES.includes(d.status) ? 'Wait until processing finishes' : undefined}
                           onClick={() => setConfirming(d.id)}

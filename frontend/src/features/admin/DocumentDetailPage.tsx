@@ -1,6 +1,13 @@
 import { useCallback, useRef, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
-import { deleteDocument, downloadDocument, getDocument, replaceDocument, retryDocument } from '../../services/adminApi'
+import {
+  deleteDocument,
+  downloadDocument,
+  getDocument,
+  renameDocument,
+  replaceDocument,
+  retryDocument,
+} from '../../services/adminApi'
 import { Notice, PageHeader, StatusBadge } from './ui'
 import { ACTIVE_STATUSES, errorText, formatBytes, formatDate, usePolling, useResource, userLabel } from './utils'
 import { StageTrack } from './StageTrack'
@@ -12,6 +19,7 @@ export function DocumentDetailPage() {
   const [message, setMessage] = useState<{ kind: 'error' | 'success'; text: string } | null>(null)
   const [busy, setBusy] = useState(false)
   const [confirmDelete, setConfirmDelete] = useState(false)
+  const [renaming, setRenaming] = useState<string | null>(null) // the name being typed, or null
 
   const load = useCallback(() => getDocument(documentId), [documentId])
   const { data: doc, error, loading, reload } = useResource(load)
@@ -63,9 +71,13 @@ export function DocumentDetailPage() {
       </Link>
       <div className="mt-3">
         <PageHeader
-          title={doc.original_filename}
+          title={doc.title}
+          description={`File: ${doc.original_filename}`}
           actions={
             <>
+              <button type="button" className="btn-ghost" disabled={busy} onClick={() => setRenaming(doc.title)}>
+                Rename
+              </button>
               <button type="button" className="btn-ghost" disabled={busy} onClick={() => void act(() => downloadDocument(doc.id, doc.original_filename), 'Download started.')}>
                 Download
               </button>
@@ -97,9 +109,33 @@ export function DocumentDetailPage() {
         />
       </div>
 
+      {renaming !== null && (
+        <form
+          className="mb-5 flex flex-wrap items-center gap-2"
+          onSubmit={(e) => {
+            e.preventDefault()
+            void act(() => renameDocument(doc.id, renaming.trim()), 'Renamed.').then(() => setRenaming(null))
+          }}
+        >
+          <input
+            className="input w-full max-w-md"
+            aria-label="New document name"
+            value={renaming}
+            maxLength={120}
+            autoFocus
+            onChange={(e) => setRenaming(e.target.value)}
+          />
+          <button type="submit" className="btn-primary" disabled={busy || !renaming.trim()}>
+            Save name
+          </button>
+          <button type="button" className="btn-ghost" onClick={() => setRenaming(null)}>
+            Cancel
+          </button>
+        </form>
+      )}
       {confirmDelete && (
         <div role="alertdialog" aria-label="Confirm delete" className="mb-5 rounded-2xl border border-signal/40 bg-signal-soft px-5 py-4">
-          <p className="text-sm font-semibold text-signal">Delete “{doc.original_filename}” and all {doc.current_version} version(s)?</p>
+          <p className="text-sm font-semibold text-signal">Delete “{doc.title}” and all {doc.current_version} version(s)?</p>
           <p className="mt-1 text-sm text-ink/80">
             The assistant will stop using it, its vectors are removed from Pinecone and the stored files are deleted. This can't be undone.
           </p>
