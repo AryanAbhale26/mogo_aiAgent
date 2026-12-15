@@ -15,8 +15,12 @@ RUN pip install --no-cache-dir -r requirements.txt
 #6 copy the rest of the code into /app
 COPY . .
 
-#7 create a non-root user for security and switch to it 
-RUN useradd --create-home appuser
+#7 create a non-root user for security and switch to it.
+#  /app belongs to root, so make the uploads folder now and give it to appuser
+#  (otherwise every upload fails with "Permission denied: '/app/storage'").
+RUN useradd --create-home appuser \
+    && mkdir -p /app/storage \
+    && chown appuser:appuser /app/storage
 USER appuser
 
 #8 telling docker which port fast api listens on 
