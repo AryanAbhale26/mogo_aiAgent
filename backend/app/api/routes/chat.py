@@ -4,7 +4,15 @@ from typing import Annotated
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, status
 
 from app.agents.models import LLMBusyError
-from app.api.dependencies import DB, AppSettings, CompanyUser, chat_rate_limit, get_chat_service, get_mailer
+from app.api.dependencies import (
+    DB,
+    AppSettings,
+    CompanyUser,
+    chat_owner,
+    chat_rate_limit,
+    get_chat_service,
+    get_mailer,
+)
 from app.integrations.email_client import Mailer
 from app.schemas.chat import ChatRequest, ChatTurnResponse, SessionDetail, SessionOut
 from app.schemas.common import Page
@@ -30,7 +38,7 @@ def chat(
     settings: AppSettings,
     mailer: Annotated[Mailer, Depends(get_mailer)],
 ) -> ChatTurnResponse:
-    user_id = str(user["_id"])
+    user_id = chat_owner(user)
     # Demo accounts have a fixed number of questions. Take one before doing any work.
     try:
         questions_left = user_service.take_question(db, user)
@@ -70,19 +78,19 @@ def chat(
 @router.get("/sessions", response_model=Page[SessionOut])
 def list_sessions(db: DB, user: CompanyUser, page: Annotated[int, Query(ge=1)] = 1,
                   page_size: Annotated[int, Query(ge=1, le=100)] = 30) -> Page[SessionOut]:
-    items, total = history.list_sessions(db, str(user["_id"]), user["workspace_id"], page=page, page_size=page_size)
+    items, total = history.list_sessions(db, chat_owner(user), user["workspace_id"], page=page, page_size=page_size)
     return Page(items=items, total=total, page=page, page_size=page_size)
 
 
 @router.post("/sessions", response_model=SessionOut, status_code=status.HTTP_201_CREATED)
 def create_session(db: DB, user: CompanyUser) -> SessionOut:
-    return history.create_session(db, str(user["_id"]), user["workspace_id"])
+    return history.create_session(db, chat_owner(user), user["workspace_id"])
 
 
 @router.get("/sessions/{session_id}", response_model=SessionDetail)
 def get_session(session_id: str, db: DB, user: CompanyUser) -> SessionDetail:
     try:
-        return history.get_session(db, str(user["_id"]), user["workspace_id"], session_id)
+        return history.get_session(db, chat_owner(user), user["workspace_id"], session_id)
     except history.SessionNotFound:
         raise NOT_FOUND from None
 
@@ -90,6 +98,6 @@ def get_session(session_id: str, db: DB, user: CompanyUser) -> SessionDetail:
 @router.delete("/sessions/{session_id}", status_code=status.HTTP_204_NO_CONTENT)
 def delete_session(session_id: str, db: DB, user: CompanyUser) -> None:
     try:
-        history.delete_session(db, str(user["_id"]), user["workspace_id"], session_id)
+        history.delete_session(db, chat_owner(user), user["workspace_id"], session_id)
     except history.SessionNotFound:
         raise NOT_FOUND from None

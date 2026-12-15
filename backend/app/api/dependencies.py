@@ -100,10 +100,19 @@ def get_current_user(
     workspace = workspace_service.get(db, user.get("workspace_id"))
     if workspace is None or not workspace["is_active"]:
         raise _UNAUTHORIZED  # a suspended company is signed out everywhere
-    return user
+    return {**user, "visit": payload.get("visit")}  # a copy for this request: which sign-in this is
 
 
 CurrentUser = Annotated[dict, Depends(get_current_user)]
+
+
+def chat_owner(user: dict) -> str:
+    """Who owns a conversation. Normally the account; for the shared public demo account, this one
+    sign-in, so each demo visitor only sees their own chats and never earlier visitors'."""
+    user_id = str(user["_id"])
+    if user.get("is_demo") and user.get("visit"):
+        return f"{user_id}:{user['visit']}"
+    return user_id
 
 
 _PICK_COMPANY = HTTPException(status_code=status.HTTP_400_BAD_REQUEST,

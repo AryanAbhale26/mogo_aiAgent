@@ -43,7 +43,12 @@ def verify_password(password: str, password_hash: str) -> bool:
 DUMMY_PASSWORD_HASH = hash_password(secrets.token_urlsafe(16))
 
 
-def create_access_token(settings: Settings, *, user_id: str, role: str) -> str:
+def new_visit_id() -> str:
+    """One id per sign-in. The shared demo account uses it to keep each visitor's chats private."""
+    return secrets.token_hex(8)
+
+
+def create_access_token(settings: Settings, *, user_id: str, role: str, visit: str | None = None) -> str:
     now = datetime.now(UTC)
     payload = {
         "sub": user_id,
@@ -52,6 +57,8 @@ def create_access_token(settings: Settings, *, user_id: str, role: str) -> str:
         "iat": now,
         "exp": now + timedelta(minutes=settings.jwt_access_token_expire_minutes),
     }
+    if visit:
+        payload["visit"] = visit
     return jwt.encode(payload, jwt_secret(settings), algorithm=ALGORITHM)
 
 
