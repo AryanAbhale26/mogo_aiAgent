@@ -11,6 +11,7 @@ def ask(client, headers, question="VPN fails"):
 
 def make_demo(db, limit=4, email="demo@example.com"):
     add_user(db, email=email)
+    db.users.update_one({"email": email}, {"$set": {"is_demo": True}})
     return user_service.set_question_limit(db, email=email, limit=limit)
 
 
@@ -86,7 +87,7 @@ def _run_cli(monkeypatch, db, argv, passwords=("demo-password-1", "demo-password
 def test_cli_creates_the_demo_account_in_its_company(monkeypatch, db, client):
     assert _run_cli(monkeypatch, db, ["--company", "Demo Co"]) == 0
     user = user_service.get_by_email(db, "demo@example.com")
-    assert user["role"] == "EMPLOYEE" and user["questions_left"] == 4
+    assert user["role"] == "ADMIN" and user["is_demo"] and user["questions_left"] == 4
     assert user["workspace_id"] == workspace(db, "Demo Co")
     assert client.post("/api/auth/login", json={"email": "demo@example.com",
                                                 "password": "demo-password-1"}).status_code == 200
@@ -99,10 +100,10 @@ def test_cli_rerun_resets_the_count_without_asking_a_password(monkeypatch, db):
     assert user_service.get_by_email(db, "demo@example.com")["questions_left"] == 6
 
 
-def test_cli_refuses_to_limit_an_admin(monkeypatch, db, capsys):
+def test_cli_refuses_to_turn_a_real_account_into_a_demo(monkeypatch, db, capsys):
     add_user(db, email="boss@example.com", role="ADMIN")
     assert _run_cli(monkeypatch, db, ["--email", "boss@example.com"], passwords=()) == 1
-    assert "only EMPLOYEE" in capsys.readouterr().out
+    assert "not a demo account" in capsys.readouterr().out
     assert "question_limit" not in user_service.get_by_email(db, "boss@example.com")
 
 

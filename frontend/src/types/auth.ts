@@ -18,6 +18,8 @@ export interface User {
   /** Demo accounts only: total questions allowed and how many are left. Absent/null = unlimited. */
   question_limit?: number | null
   questions_left?: number | null
+  /** The public demo account: no Dashboard, Users, Audit, Settings or Evals. */
+  is_demo?: boolean
 }
 
 export interface TokenResponse {

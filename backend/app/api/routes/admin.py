@@ -2,7 +2,7 @@ from typing import Annotated
 
 from fastapi import APIRouter, HTTPException, Query, status
 
-from app.api.dependencies import DB, AdminUser
+from app.api.dependencies import DB, FullAdminUser
 from app.schemas.admin import AuditLogOut, DashboardOut
 from app.schemas.common import CompanyRole, Page
 from app.schemas.users import CreateUserRequest, UpdateUserRequest, UserOut
@@ -19,12 +19,12 @@ def _user_error(exc: user_service.UserError) -> HTTPException:
 
 
 @router.get("/dashboard", response_model=DashboardOut)
-def dashboard(db: DB, admin: AdminUser) -> DashboardOut:
+def dashboard(db: DB, admin: FullAdminUser) -> DashboardOut:
     return dashboard_service.build_dashboard(db, admin["workspace_id"])
 
 
 @router.get("/users", response_model=Page[UserOut])
-def list_users(db: DB, admin: AdminUser, page: PageNo = 1, page_size: PageSize = 20,
+def list_users(db: DB, admin: FullAdminUser, page: PageNo = 1, page_size: PageSize = 20,
                search: Annotated[str | None, Query(max_length=100)] = None,
                role: CompanyRole | None = None) -> Page[UserOut]:
     items, total = user_service.list_users(db, workspace_id=admin["workspace_id"], page=page, page_size=page_size,
@@ -33,7 +33,7 @@ def list_users(db: DB, admin: AdminUser, page: PageNo = 1, page_size: PageSize =
 
 
 @router.post("/users", response_model=UserOut, status_code=status.HTTP_201_CREATED)
-def create_user(body: CreateUserRequest, db: DB, admin: AdminUser) -> UserOut:
+def create_user(body: CreateUserRequest, db: DB, admin: FullAdminUser) -> UserOut:
     try:
         user = user_service.create_user(db, name=body.name, email=body.email, password=body.password, role=body.role,
                                         workspace_id=admin["workspace_id"])
@@ -46,7 +46,7 @@ def create_user(body: CreateUserRequest, db: DB, admin: AdminUser) -> UserOut:
 
 
 @router.get("/users/{user_id}", response_model=UserOut)
-def get_user(user_id: str, db: DB, admin: AdminUser) -> UserOut:
+def get_user(user_id: str, db: DB, admin: FullAdminUser) -> UserOut:
     user = user_service.get_in_workspace(db, admin["workspace_id"], user_id)
     if user is None:
         raise HTTPException(status_code=404, detail="User not found.")
@@ -54,7 +54,7 @@ def get_user(user_id: str, db: DB, admin: AdminUser) -> UserOut:
 
 
 @router.patch("/users/{user_id}", response_model=UserOut)
-def update_user(user_id: str, body: UpdateUserRequest, db: DB, admin: AdminUser) -> UserOut:
+def update_user(user_id: str, body: UpdateUserRequest, db: DB, admin: FullAdminUser) -> UserOut:
     before = user_service.get_in_workspace(db, admin["workspace_id"], user_id)
     try:
         user, changes = user_service.update_user(db, actor=admin, user_id=user_id, name=body.name, role=body.role,
@@ -76,13 +76,13 @@ def update_user(user_id: str, body: UpdateUserRequest, db: DB, admin: AdminUser)
 
 
 @router.delete("/users/{user_id}", response_model=UserOut)
-def deactivate_user(user_id: str, db: DB, admin: AdminUser) -> UserOut:
+def deactivate_user(user_id: str, db: DB, admin: FullAdminUser) -> UserOut:
     """Deactivates instead of deleting, so audit history keeps pointing at a real account."""
     return update_user(user_id, UpdateUserRequest(is_active=False), db, admin)
 
 
 @router.get("/audit-logs", response_model=Page[AuditLogOut])
-def audit_logs(db: DB, admin: AdminUser, page: PageNo = 1, page_size: PageSize = 50,
+def audit_logs(db: DB, admin: FullAdminUser, page: PageNo = 1, page_size: PageSize = 50,
                action: Annotated[str | None, Query(max_length=60)] = None,
                actor_id: Annotated[str | None, Query(max_length=40)] = None) -> Page[AuditLogOut]:
     items, total = audit_service.list_logs(db, workspace_id=admin["workspace_id"], page=page, page_size=page_size,

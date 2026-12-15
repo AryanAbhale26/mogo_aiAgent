@@ -20,6 +20,7 @@ class UserOut(BaseModel):
     # None means unlimited (every normal account).
     question_limit: int | None = None
     questions_left: int | None = None
+    is_demo: bool = False  # the public demo account: no Users, Audit, Settings or Evals
 
 
 class LoginRequest(BaseModel):

@@ -138,6 +138,17 @@ def require_admin(user: CurrentUser) -> dict:
 AdminUser = Annotated[dict, Depends(require_admin)]
 
 
+def require_full_admin(admin: AdminUser) -> dict:
+    """Admin pages the public demo account must not reach: users, audit log, settings, evals.
+    (With public demo credentials, managing users would let anyone create unlimited accounts.)"""
+    if admin.get("is_demo"):
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="This isn't available in the demo.")
+    return admin
+
+
+FullAdminUser = Annotated[dict, Depends(require_full_admin)]
+
+
 def require_superadmin(user: CurrentUser) -> dict:
     """Mogo's own operator, who creates companies and their admins."""
     if user["role"] != "SUPERADMIN":

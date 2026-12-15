@@ -1,7 +1,9 @@
 """Create a demo account that can ask only a few questions, or give it a fresh allowance.
 
-The demo account is a normal EMPLOYEE (chat only) inside one company, with a question limit.
-Run it again before each demo to reset the count.
+The demo account is the ADMIN of its own company (default "Demo") marked as a demo, so it can
+upload a few documents and chat, but can't open Users, Audit, Settings or Evals. It has a question
+limit; when it's used up, DEMO_NOTIFY_EMAIL gets a "Reset demo" link. Re-running this command
+also refills the questions (it doesn't delete uploads or chats; the emailed link does).
 
 Run from backend/ (it uses the MONGODB_URI in .env):
     .venv\\Scripts\\python.exe -m app.scripts.demo_user              # demo@example.com, company "Demo", 4 questions
@@ -45,16 +47,17 @@ def main(argv: list[str] | None = None) -> int:
                 ws = db.workspaces.find_one({"slug": workspace_service.slugify(args.company)})
                 wid = str((ws or workspace_service.create(db, args.company))["_id"])
                 created = user_service.create_user(db, name=args.name, email=args.email, password=password,
-                                                   role="EMPLOYEE", workspace_id=wid)
+                                                   role="ADMIN", workspace_id=wid)
+                db.users.update_one({"_id": created["_id"]}, {"$set": {"is_demo": True}})
             except (user_service.UserError, workspace_service.WorkspaceError) as exc:
                 print(exc.message)
                 return 1
             audit_service.record(db, action="user.created", resource_type="user", resource_id=str(created["_id"]),
                                  actor_email="cli:demo_user", workspace_id=wid,
-                                 metadata={"email": created["email"], "role": "EMPLOYEE", "demo": True})
+                                 metadata={"email": created["email"], "role": "ADMIN", "demo": True})
             print(f"Created demo account {created['email']} in company '{args.company}'.")
-        elif existing["role"] != "EMPLOYEE":
-            print(f"{existing['email']} is a {existing['role']}: only EMPLOYEE accounts can be demo accounts.")
+        elif not existing.get("is_demo"):
+            print(f"{existing['email']} is a real {existing['role']} account, not a demo account. Pick another email.")
             return 1
 
         user = user_service.set_question_limit(db, email=args.email, limit=args.limit)

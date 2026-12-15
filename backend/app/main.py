@@ -7,7 +7,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from pymongo.database import Database
 
-from app.api.routes import admin, auth, chat, documents, evals, health, platform
+from app.api.routes import admin, auth, chat, demo, documents, evals, health, platform
 from app.core.config import Settings, get_settings
 from app.database.indexes import ensure_indexes
 from app.evals.service import recover_interrupted_runs
@@ -129,6 +129,7 @@ def create_app(
     app.include_router(documents.router)
     app.include_router(platform.router)
     app.include_router(evals.router)
+    app.include_router(demo.router)
     return app
 
 

@@ -1,14 +1,15 @@
 import logging
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, status
 
 from app.agents.models import LLMBusyError
-from app.api.dependencies import DB, CompanyUser, chat_rate_limit, get_chat_service
+from app.api.dependencies import DB, AppSettings, CompanyUser, chat_rate_limit, get_chat_service, get_mailer
+from app.integrations.email_client import Mailer
 from app.schemas.chat import ChatRequest, ChatTurnResponse, SessionDetail, SessionOut
 from app.schemas.common import Page
 from app.services import chat_history_service as history
-from app.services import user_service
+from app.services import demo_service, user_service
 from app.services.chat_service import ChatService
 
 logger = logging.getLogger(__name__)
@@ -25,6 +26,9 @@ def chat(
     db: DB,
     user: CompanyUser,
     service: Annotated[ChatService, Depends(get_chat_service)],
+    background: BackgroundTasks,
+    settings: AppSettings,
+    mailer: Annotated[Mailer, Depends(get_mailer)],
 ) -> ChatTurnResponse:
     user_id = str(user["_id"])
     # Demo accounts have a fixed number of questions. Take one before doing any work.
@@ -56,6 +60,9 @@ def chat(
         ) from None
 
     assistant_message_id = history.add_assistant_message(db, user_id, session_id, response)
+    if questions_left == 0 and user.get("is_demo"):
+        # The last demo question was just answered: tell the owner, with a reset link.
+        background.add_task(demo_service.notify_used_up, db, settings, mailer, user)
     return ChatTurnResponse(**response.model_dump(), session_id=session_id, user_message_id=user_message_id,
                             assistant_message_id=assistant_message_id, questions_left=questions_left)
 

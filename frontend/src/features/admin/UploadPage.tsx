@@ -1,5 +1,6 @@
 import { useRef, useState, type DragEvent } from 'react'
 import { Link } from 'react-router'
+import { useAuth } from '../../auth/useAuth'
 import { uploadDocuments } from '../../services/adminApi'
 import type { UploadResult } from '../../types/admin'
 import { Notice, PageHeader } from './ui'
@@ -15,6 +16,7 @@ function extensionOf(name: string): string {
 }
 
 export function UploadPage() {
+  const { user } = useAuth()
   const inputRef = useRef<HTMLInputElement>(null)
   const [files, setFiles] = useState<File[]>([])
   const [problems, setProblems] = useState<string[]>([])
@@ -65,7 +67,11 @@ export function UploadPage() {
     <>
       <PageHeader
         title="Upload documents"
-        description="PDF, DOCX or TXT, up to 20 MB each and 10 at a time. Processing continues in the background after upload."
+        description={
+          user?.is_demo
+            ? 'Demo: upload up to 2 PDF, DOCX or TXT files of 5 MB each, then ask Mogo about them in the chat.'
+            : 'PDF, DOCX or TXT, up to 20 MB each and 10 at a time. Processing continues in the background after upload.'
+        }
       />
 
       <div

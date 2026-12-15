@@ -90,6 +90,13 @@ class Settings(BaseSettings):
     password_reset_expire_minutes: int = 30
     password_reset_rate_limit_per_minute: int = 5
 
+    # Public demo account (made with `python -m app.scripts.demo_user`). When it has used all its
+    # questions, DEMO_NOTIFY_EMAIL gets an email with a one-click "Reset demo" link.
+    demo_notify_email: str | None = None
+    demo_max_uploads: int = 2
+    demo_max_upload_mb: int = 5
+    demo_reset_expire_days: int = 7
+
     @property
     def email_configured(self) -> bool:
         return bool(self.smtp_username and self.smtp_password and self.smtp_password.get_secret_value())
