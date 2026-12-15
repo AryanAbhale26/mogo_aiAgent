@@ -30,12 +30,17 @@ async def _read(upload: UploadFile, settings: Settings, admin: dict | None = Non
     return check_file(upload.filename, data, max_bytes)
 
 
-DEMO_NOT_YOURS = HTTPException(status_code=status.HTTP_403_FORBIDDEN,
-                               detail="In the demo you can only change documents you uploaded.")
+DEMO_NOT_YOURS = HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Document not found.")
+
+
+def _only_own(admin: dict) -> str | None:
+    """The demo account only sees what it uploaded (the chat still answers from every document)."""
+    return str(admin["_id"]) if admin.get("is_demo") else None
 
 
 def _demo_must_own(db, admin: dict, document_id: str) -> None:
-    """The public demo account may only touch its own uploads, never the sample documents."""
+    """The public demo account may only see or touch its own uploads, never the sample documents:
+    to the demo, other documents don't exist."""
     if not admin.get("is_demo"):
         return
     try:
@@ -90,12 +95,14 @@ async def upload_documents(
 def list_documents(db: DB, admin: AdminUser, page: PageNo = 1, page_size: PageSize = 20,
                    search: str | None = None, status_filter: Annotated[str | None, Query(alias="status")] = None):
     items, total = document_service.list_documents(db, workspace_id=admin["workspace_id"], page=page,
-                                                   page_size=page_size, search=search, status=status_filter)
+                                                   page_size=page_size, search=search, status=status_filter,
+                                                   uploaded_by=_only_own(admin))
     return Page(items=items, total=total, page=page, page_size=page_size)
 
 
 @router.get("/documents/{document_id}", response_model=DocumentDetail)
 def get_document(document_id: str, db: DB, admin: AdminUser) -> DocumentDetail:
+    _demo_must_own(db, admin, document_id)
     try:
         return document_service.get_detail(db, admin["workspace_id"], document_id)
     except document_service.DocumentError as exc:
@@ -104,6 +111,7 @@ def get_document(document_id: str, db: DB, admin: AdminUser) -> DocumentDetail:
 
 @router.get("/documents/{document_id}/file")
 def download_document(document_id: str, db: DB, admin: AdminUser) -> FileResponse:
+    _demo_must_own(db, admin, document_id)
     try:
         path, filename, mime = document_service.stored_file(db, admin["workspace_id"], document_id)
     except document_service.DocumentError as exc:
@@ -151,7 +159,8 @@ def delete_document(document_id: str, db: DB, settings: AppSettings, kb: KB, adm
 def list_jobs(db: DB, admin: AdminUser, page: PageNo = 1, page_size: PageSize = 30,
               status_filter: Annotated[str | None, Query(alias="status")] = None):
     items, total = document_service.list_jobs(db, workspace_id=admin["workspace_id"], page=page,
-                                              page_size=page_size, status=status_filter)
+                                              page_size=page_size, status=status_filter,
+                                              uploaded_by=_only_own(admin))
     return Page(items=items, total=total, page=page, page_size=page_size)
 
 
