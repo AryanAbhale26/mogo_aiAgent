@@ -52,9 +52,7 @@ It can't open Users, Audit logs, Settings or the Dashboard, so it can't create m
 11. [Deploying to the AWS lab](#deploying-to-the-aws-lab)
 12. [Testing](#testing)
 13. [Security](#security)
-14. [Known limitations](#known-limitations)
-15. [Roadmap](#roadmap)
-16. [Git workflow](#git-workflow)
+14. [Git workflow](#git-workflow)
 
 ---
 
@@ -188,8 +186,6 @@ flowchart LR
 - **Traefik** is the front door. It sends `/api` to the backend and everything else to the frontend. Only ports 80/443 (the website) and 22 (SSH, your IP only) are open.
 - **Argo CD, Grafana and Prometheus are not public.** You open them through an encrypted SSH tunnel from your laptop.
 
-This is a **single-server learning lab**, not a highly available production setup: if the server stops, everything stops.
-
 | Argo CD | Grafana |
 |---|---|
 | ![Argo CD dashboard on the lab](readme_Images/argo-cd.png) | ![Grafana dashboard on the lab](readme_Images/promethus-grafana.png) |
@@ -208,7 +204,6 @@ flowchart LR
     DH --> TAG["New tag in<br/>overlays/lab (PR)"]
     TAG --> ARGO["Argo CD sync"]
     ARGO --> K8S["Kubernetes<br/>rolling update"]
-    ARGO -.->|planned| MAIL["Email:<br/>sync succeeded / failed"]
 ```
 
 | Stage | Tool | What happens |
@@ -241,14 +236,12 @@ Mogo runs on a single-node Kubernetes cluster, set up the same way every time by
 
 ### Email notifications
 
-| Email | Sent to | When | Status |
-|---|---|---|---|
-| **Password reset** | The user | They click *Forgot password?* | ✅ Working |
-| **Demo fully used** (with a one-click *Reset demo* link) | The owner | The public demo account's last question is answered | ✅ Working |
-| **Deployment succeeded / failed** | The team | Argo CD finishes syncing a new version, or a sync fails | 🛠️ Planned (Argo CD Notifications is installed; the email channel isn't set up yet) |
-| **Monitoring alerts** (pod crash-looping, high memory, node down) | The team | Prometheus fires an alert rule | 🛠️ Planned (Alertmanager is installed; the email receiver isn't set up yet) |
+| Email | Sent to | When |
+|---|---|---|
+| **Password reset** | The user | They click *Forgot password?* |
+| **Demo fully used** (with a one-click *Reset demo* link) | The owner | The public demo account's last question is answered |
 
-All email goes through one SMTP account (Gmail with an app password). Its login lives only in `.env` and Kubernetes Secrets, never in Git.
+Email is sent over SMTP (Gmail with an app password). Its login lives only in `.env` and Kubernetes Secrets, never in Git.
 
 > The original notebook prototype's design is in [readme_Images/rag_architecture.png](readme_Images/rag_architecture.png). The current app grew from it: it adds guardrails, a topic guard, an LLM judge and an output guard, and it uses Gemini embeddings instead of the local model shown there.
 
@@ -607,65 +600,6 @@ This runs safety cases (prompt injection, off-topic questions, greetings) plus N
 - CI pushes images but has **no access to the cluster**. Argo CD pulls from Git with a **read-only** deploy key.
 - Images are tagged by commit SHA, never `latest`, and Trivy blocks critical vulnerabilities before they are pushed.
 - The Argo CD and Grafana admin passwords are random and kept only in Kubernetes Secrets.
-
----
-
-## Known limitations
-
-- **Rate limits are in memory.** They reset when the server restarts and aren't shared between multiple servers.
-- **Background work runs inside the API process** (FastAPI BackgroundTasks). A restart interrupts running uploads or evals. These are marked failed at startup and can be retried.
-- **Original files are stored on local disk** (`backend/storage/`, a 2 Gi volume on the lab), not in cloud storage.
-- **Gemini free tier is slow under load.** The eval runner waits and retries when Gemini is busy.
-- **The lab is a single server.** One EC2 machine running a single-node Kubernetes cluster is not highly available: if the server stops, the site, Argo CD and monitoring all stop.
-- **The lab has no HTTPS yet.** The site is served over plain HTTP on the server's IP. Keep `APP_ENV` non-production there, or login cookies (HTTPS-only in production) won't work.
-- **The server's IP changes on every start**, so the site address changes too (no domain or Elastic IP yet).
-- **Image tags are updated by hand.** CI pushes new images, but the tag in `overlays/lab` is changed through a pull request, not automatically.
-- **Deployment and monitoring emails aren't set up yet.** Argo CD Notifications and Alertmanager are installed, but their email channels aren't configured (see [Email notifications](#email-notifications)).
-- **The demo is shared.** Everyone using the public demo login shares the same 4 questions until the owner resets it, and the documents visitors upload. Conversations are private: each demo sign-in only sees its own chats.
-- **Reset emails come from one Gmail account** over SMTP. Gmail allows about 500 emails a day and may put the first ones in spam. A real email service (SES, SendGrid) would be the production choice.
-
----
-
-## Roadmap
-
-**Application (done):**
-
-- [x] FastAPI backend, Gemini integration, LangGraph agent
-- [x] Pinecone retrieval, evidence grading, bounded query rewriting, Tavily fallback
-- [x] Grounded answers with citations and a step trace
-- [x] Authorized document ingestion with live progress
-- [x] MongoDB audit logging
-- [x] Multi-company workspaces with three roles
-- [x] Guardrails, LLM judge, automated evals (API + CLI)
-- [x] React frontend: landing site, chat, admin panel, super admin console
-
-**Next:**
-
-- [ ] Evals screen in the admin panel
-- [ ] Change-password screen
-- [ ] End-to-end browser tests
-
-**DevOps phase (done):**
-
-- [x] Dockerfiles for backend and frontend (non-root)
-- [x] GitHub Actions CI (tests, SonarCloud, Trivy, image publish to Docker Hub)
-- [x] Terraform (AWS VPC, firewall, EC2) with remote state in S3
-- [x] Ansible (Ubuntu hardening, Docker, Kubernetes, Helm installs)
-- [x] Kubernetes + Kustomize manifests + Traefik ingress
-- [x] Argo CD (GitOps) with a read-only deploy key
-- [x] Prometheus + Grafana + Alertmanager monitoring
-- [x] Step-by-step lab guide ([LAB-SETUP.md](LAB-SETUP.md))
-
-**Later:**
-
-- [ ] CI updates image tags in Git automatically (full GitOps loop)
-- [ ] Email notifications from Argo CD (deployment succeeded / failed) and Alertmanager (monitoring alerts)
-- [ ] HTTPS with a domain name (cert-manager)
-- [ ] Prometheus metrics from the Mogo backend itself
-- [x] Password reset command
-- [x] "Forgot password" email and reset page
-- [x] Public demo account: 4 questions, 2 uploads, owner emailed with a one-click reset
-- [x] Delete documents straight from the documents list
 
 ---
 
