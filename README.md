@@ -1,44 +1,93 @@
-# Mogo — Your Company's Private AI Knowledge Assistant
+<div align="center">
 
-Mogo is a **B2B SaaS platform** that gives every customer company its own private AI assistant, trained on **that company's own documents**.
+# Mogo
 
-A company uploads its handbooks, IT policies and how-to guides. Its employees then ask questions in plain language, like *"How do I reset my VPN password?"*. Mogo answers from those documents and shows exactly which page each answer came from.
+### Your company's own private AI. Ask your documents anything, get answers with sources.
 
-Under the hood it is an **agentic RAG** system (Retrieval-Augmented Generation: the AI first *looks things up* in your documents, then writes an answer using only what it found). On top of that it adds:
+[![Live demo](https://img.shields.io/badge/Live_demo-Try_Mogo-10b981?style=for-the-badge)](https://mogo-ai-agent.vercel.app)
 
-- **Guardrails** block prompt-injection attacks, refuse questions that have nothing to do with work, and hide secrets.
-- **An LLM judge** gives every answer a second check: is it really supported by the sources, and does it answer the question?
-- **Automated evals** are a saved set of test questions you can re-run at any time to prove the assistant still behaves correctly.
-- **Multi-company isolation**: each company's documents, users, chats and audit log are completely separate.
-- **An audit trail**: every sign-in, upload and admin action is recorded.
+<a href="https://mogo-ai-agent.vercel.app">
+  <img src="readme_Images/mogo-landing.jpg" alt="Mogo landing page" width="100%">
+</a>
 
-The demo company is **NovaRetail Technologies Pvt. Ltd.** Its sample IT knowledge base is in [sample-documents/](sample-documents/).
+<br>
 
-> **Status:** the application (backend + frontend) is built and tested. It also runs on a **Kubernetes lab on AWS**: Docker images built by GitHub Actions, deployed by Argo CD onto a Kubernetes cluster on one EC2 server, monitored with Prometheus and Grafana. The lab is created and deleted on demand; see **[LAB-SETUP.md](LAB-SETUP.md)** for every command.
+![FastAPI](https://img.shields.io/badge/FastAPI-009688?style=flat-square&logo=fastapi&logoColor=white)
+![React](https://img.shields.io/badge/React_19-20232A?style=flat-square&logo=react&logoColor=61DAFB)
+![TypeScript](https://img.shields.io/badge/TypeScript-3178C6?style=flat-square&logo=typescript&logoColor=white)
+![LangGraph](https://img.shields.io/badge/LangGraph-1C3C3C?style=flat-square&logo=langchain&logoColor=white)
+![Gemini](https://img.shields.io/badge/Google_Gemini-8E75B2?style=flat-square&logo=googlegemini&logoColor=white)
+![Pinecone](https://img.shields.io/badge/Pinecone-000000?style=flat-square)
+![MongoDB](https://img.shields.io/badge/MongoDB-47A248?style=flat-square&logo=mongodb&logoColor=white)
+<br>
+![Docker](https://img.shields.io/badge/Docker-2496ED?style=flat-square&logo=docker&logoColor=white)
+![Kubernetes](https://img.shields.io/badge/Kubernetes-326CE5?style=flat-square&logo=kubernetes&logoColor=white)
+![Terraform](https://img.shields.io/badge/Terraform-844FBA?style=flat-square&logo=terraform&logoColor=white)
+![Ansible](https://img.shields.io/badge/Ansible-EE0000?style=flat-square&logo=ansible&logoColor=white)
+![Argo CD](https://img.shields.io/badge/Argo_CD-EF7B4D?style=flat-square&logo=argo&logoColor=white)
+![Prometheus](https://img.shields.io/badge/Prometheus-E6522C?style=flat-square&logo=prometheus&logoColor=white)
+![Grafana](https://img.shields.io/badge/Grafana-F46800?style=flat-square&logo=grafana&logoColor=white)
+
+</div>
+
+---
+
+## See it in action
+
+**Ask a question. Get an answer with numbered sources and a quality score from an LLM judge.**
+
+<img src="readme_Images/Mogo_chat_pannel.png" alt="Mogo chat answering a question with sources and an LLM judge score" width="100%">
+
+<br>
+
+<table>
+  <tr>
+    <th width="50%">Deployed with GitOps (Argo CD)</th>
+    <th width="50%">Monitored with Prometheus and Grafana</th>
+  </tr>
+  <tr>
+    <td><img src="readme_Images/argo-cd.png" alt="Mogo synced and healthy in Argo CD"></td>
+    <td><img src="readme_Images/promethus-grafana.png" alt="Grafana dashboard of the Kubernetes cluster"></td>
+  </tr>
+</table>
+
+---
+
+## Why Mogo
+
+<table>
+  <tr>
+    <td width="33%" valign="top"><h3>🔎 Agentic RAG</h3>Searches your documents, grades what it found, rewrites the query if needed, and only then answers.</td>
+    <td width="33%" valign="top"><h3>📌 Cited answers</h3>Every answer links to the document it came from, so people can check it themselves.</td>
+    <td width="33%" valign="top"><h3>⚖️ LLM judge</h3>A second model pass scores each answer for groundedness and relevance before it is shown.</td>
+  </tr>
+  <tr>
+    <td valign="top"><h3>🛡️ Guardrails</h3>Blocks prompt injection, refuses off-topic requests and hides personal data and secrets.</td>
+    <td valign="top"><h3>🏢 Multi-tenant</h3>Each company gets its own documents, users, chats and audit log, fully separated.</td>
+    <td valign="top"><h3>🚀 Full DevOps</h3>GitHub Actions, Trivy, Docker, Terraform, Ansible, Kubernetes, Argo CD, Prometheus and Grafana.</td>
+  </tr>
+</table>
 
 ---
 
 ## Try the demo
 
-Sign in with the public demo account wherever Mogo is running (for example `http://localhost:3000` with Docker Compose, or the lab's `http://<SERVER_IP>`):
+**👉 [mogo-ai-agent.vercel.app](https://mogo-ai-agent.vercel.app)**
 
 | Email | Password |
 |---|---|
 | `demo@example.com` | `MogoDemo@2026` |
 
-The demo account belongs to its own **Demo** company, which starts empty. It can:
+1. Sign in and upload a document (the [NovaRetail sample](sample-documents/) works well).
+2. Pick it in **Search in:** and ask *"How do I connect to the VPN?"*
+3. Open the sources and **How Mogo found this** to see every step it took.
 
-- ask **4 questions** in total (the chat shows how many are left),
-- upload up to **2 documents** (PDF, DOCX or TXT, 5 MB each) and ask about them (try the NovaRetail sample in [sample-documents/](sample-documents/)),
-- see and delete only the documents it uploaded (the chat can still answer from every document in the Demo company).
-
-It can't open Users, Audit logs, Settings or the Dashboard, so it can't create more accounts. When the 4th question is answered, the owner gets an email with a **Reset demo** link that refills the questions and clears every document and chat in the Demo company. The owner can also refill the questions with `python -m app.scripts.demo_user`.
+The demo has 4 questions and 2 uploads. The server sleeps when idle, so the first request can take about a minute.
 
 ---
 
 ## Table of contents
 
-0. [Try the demo](#try-the-demo)
 1. [What it does](#what-it-does)
 2. [Who uses it: three roles](#who-uses-it-three-roles)
 3. [Architecture](#architecture)
@@ -67,8 +116,6 @@ It can't open Users, Audit logs, Settings or the Dashboard, so it can't create m
 | Conversation history | Add, deactivate and change users | Open **any** company's admin panel and chat |
 | Polite refusal for off-topic questions | Read the audit log and dashboard | See platform-wide audit entries |
 | | Run eval test suites | |
-
-![Mogo chat: an answer with numbered sources, the LLM judge's score and "How Mogo found this"](readme_Images/Mogo_chat_pannel.png)
 
 ---
 
@@ -185,10 +232,6 @@ flowchart LR
 - **Argo CD** watches `deployment/k8s/overlays/lab` on `main`. When the files change, for example a new image tag, it updates the cluster to match. Git is the single source of truth.
 - **Traefik** is the front door. It sends `/api` to the backend and everything else to the frontend. Only ports 80/443 (the website) and 22 (SSH, your IP only) are open.
 - **Argo CD, Grafana and Prometheus are not public.** You open them through an encrypted SSH tunnel from your laptop.
-
-| Argo CD | Grafana |
-|---|---|
-| ![Argo CD dashboard on the lab](readme_Images/argo-cd.png) | ![Grafana dashboard on the lab](readme_Images/promethus-grafana.png) |
 
 ### CI/CD pipeline
 
